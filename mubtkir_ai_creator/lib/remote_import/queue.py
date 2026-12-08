@@ -14,7 +14,7 @@ def enqueue_import(import_name):
     doc = frappe.get_doc("AI Remote Import", import_name)
 
     if doc.status in ("Running", "Queued"):
-        frappe.throw("This import is already running")
+        frappe.throw(frappe._("This import is already running"))
 
     settings = frappe.get_single("AI Settings")
     timeout = getattr(settings, "import_timeout", 0) or 7200
@@ -72,7 +72,7 @@ def cancel_import(import_name):
     doc = frappe.get_doc("AI Remote Import", import_name)
 
     if doc.status not in ("Running", "Queued"):
-        frappe.throw("Cannot cancel an import that is not running")
+        frappe.throw(frappe._("Cannot cancel an import that is not running"))
 
     doc.db_set("status", "Cancelled")
     doc.db_set("is_resumable", 1 if doc.imported_rows else 0)

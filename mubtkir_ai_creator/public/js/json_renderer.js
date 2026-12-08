@@ -16,7 +16,7 @@ mubtkir.renderJsonField = function(frm, fieldname, options) {
         wrapper.$wrapper.find('.mubtkir-rendered').remove();
         if (options.hideEmpty !== false) {
             wrapper.$wrapper.find('.like-disabled-input, .control-value, .ql-editor').hide();
-            wrapper.$wrapper.append('<div class="mubtkir-rendered text-muted" style="padding:8px 0;font-size:13px">No data</div>');
+            wrapper.$wrapper.append(`<div class="mubtkir-rendered text-muted" style="padding:8px 0;font-size:13px">${__('No data')}</div>`);
         }
         return;
     }
@@ -52,12 +52,12 @@ mubtkir.renderJsonField = function(frm, fieldname, options) {
 
 // ─── Error list: [{row: N, error: "..."}, ...] ───
 function _renderErrorList(data, opts) {
-    if (!Array.isArray(data) || !data.length) return '<div class="text-muted" style="padding:8px 0">No errors</div>';
+    if (!Array.isArray(data) || !data.length) return `<div class="text-muted" style="padding:8px 0">${__('No errors')}</div>`;
 
     const rows = data.slice(0, opts.limit || 100).map(e => {
         const msg = _extractErrorMessage(e.error || e.message || e.msg || '');
         return `<tr style="border-bottom:1px solid var(--border-color)">
-            <td style="padding:8px 12px;color:var(--red-500);font-weight:600;white-space:nowrap;vertical-align:top">Row ${e.row || '?'}</td>
+            <td style="padding:8px 12px;color:var(--red-500);font-weight:600;white-space:nowrap;vertical-align:top">${__('Row {0}', [e.row || '?'])}</td>
             <td style="padding:8px 12px;font-size:13px">${frappe.utils.escape_html(msg)}</td>
         </tr>`;
     }).join('');
@@ -65,13 +65,13 @@ function _renderErrorList(data, opts) {
     return `<div style="max-height:350px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--border-radius-lg)">
         <table style="width:100%;border-collapse:collapse">
             <thead><tr style="background:var(--bg-light-gray)">
-                <th style="padding:8px 12px;text-align:left;font-size:12px">Row</th>
-                <th style="padding:8px 12px;text-align:left;font-size:12px">Error</th>
+                <th style="padding:8px 12px;text-align:left;font-size:12px">${__('Row')}</th>
+                <th style="padding:8px 12px;text-align:left;font-size:12px">${__('Error')}</th>
             </tr></thead>
             <tbody>${rows}</tbody>
         </table>
     </div>
-    <div class="text-muted" style="font-size:11px;margin-top:4px">${data.length} error(s)</div>`;
+    <div class="text-muted" style="font-size:11px;margin-top:4px">${__('{0} error(s)', [data.length])}</div>`;
 }
 
 // ─── Key-value object: {field: value, ...} ───
@@ -81,7 +81,7 @@ function _renderKeyValue(data, opts) {
     const skipKeys = new Set(opts.skipKeys || ['doctype', 'docstatus', 'owner', 'modified_by', '__islocal', '__unsaved', '_comments', '_liked_by', '_assign', 'idx']);
     const entries = Object.entries(data).filter(([k]) => !skipKeys.has(k) && !k.startsWith('_'));
 
-    if (!entries.length) return '<div class="text-muted" style="padding:8px 0">Empty</div>';
+    if (!entries.length) return `<div class="text-muted" style="padding:8px 0">${__('Empty')}</div>`;
 
     const rows = entries.map(([key, val]) => {
         let display;
@@ -108,22 +108,22 @@ function _renderKeyValue(data, opts) {
 function _renderMapping(data, opts) {
     if (!data || typeof data !== 'object') return '';
     const entries = Object.entries(data);
-    if (!entries.length) return '<div class="text-muted" style="padding:8px 0">No mapping defined</div>';
+    if (!entries.length) return `<div class="text-muted" style="padding:8px 0">${__('No mapping defined')}</div>`;
 
     const rows = entries.map(([src, target]) => {
         return `<tr style="border-bottom:1px solid var(--border-color)">
             <td style="padding:6px 12px;font-weight:600;font-size:13px">${frappe.utils.escape_html(src)}</td>
             <td style="padding:6px 12px;text-align:center;color:var(--text-muted)">→</td>
-            <td style="padding:6px 12px;font-size:13px">${target ? frappe.utils.escape_html(target) : '<span class="text-muted">— Skip —</span>'}</td>
+            <td style="padding:6px 12px;font-size:13px">${target ? frappe.utils.escape_html(target) : `<span class="text-muted">${__('— Skip —')}</span>`}</td>
         </tr>`;
     }).join('');
 
     return `<div style="border:1px solid var(--border-color);border-radius:var(--border-radius-lg);max-height:300px;overflow-y:auto">
         <table style="width:100%;border-collapse:collapse">
             <thead><tr style="background:var(--bg-light-gray)">
-                <th style="padding:6px 12px;text-align:left;font-size:12px">File Column</th>
+                <th style="padding:6px 12px;text-align:left;font-size:12px">${__('File Column')}</th>
                 <th style="padding:6px 12px;width:30px"></th>
-                <th style="padding:6px 12px;text-align:left;font-size:12px">Target Field</th>
+                <th style="padding:6px 12px;text-align:left;font-size:12px">${__('Target Field')}</th>
             </tr></thead>
             <tbody>${rows}</tbody>
         </table>
@@ -132,7 +132,7 @@ function _renderMapping(data, opts) {
 
 // ─── Array of objects ───
 function _renderArray(data, opts) {
-    if (!data.length) return '<div class="text-muted" style="padding:8px 0">Empty list</div>';
+    if (!data.length) return `<div class="text-muted" style="padding:8px 0">${__('Empty list')}</div>`;
 
     // If items have 'row' and 'error' keys → treat as error list
     if (data[0].row !== undefined && (data[0].error || data[0].message)) {
@@ -142,7 +142,7 @@ function _renderArray(data, opts) {
     // Generic array of objects → table
     const keys = [...new Set(data.flatMap(d => typeof d === 'object' ? Object.keys(d) : []))].filter(k => !k.startsWith('_'));
     if (!keys.length) {
-        return `<div style="padding:8px 0;font-size:13px">${data.length} item(s)</div>`;
+        return `<div style="padding:8px 0;font-size:13px">${__('{0} item(s)', [data.length])}</div>`;
     }
 
     const thead = keys.map(k => `<th style="padding:6px 10px;text-align:left;font-size:12px">${frappe.utils.escape_html(k.replace(/_/g,' '))}</th>`).join('');
@@ -160,12 +160,12 @@ function _renderArray(data, opts) {
             <tbody>${tbody}</tbody>
         </table>
     </div>
-    ${data.length > (opts.limit||50) ? `<div class="text-muted" style="font-size:11px;margin-top:4px">Showing ${opts.limit||50} of ${data.length}</div>` : ''}`;
+    ${data.length > (opts.limit||50) ? `<div class="text-muted" style="font-size:11px;margin-top:4px">${__('Showing {0} of {1}', [opts.limit||50, data.length])}</div>` : ''}`;
 }
 
 // ─── Extract readable error message from raw API error string ───
 function _extractErrorMessage(raw) {
-    if (!raw) return 'Unknown error';
+    if (!raw) return __('Unknown error');
     try {
         // Try to find the meaningful message
         let m = raw.match(/"message"\s*:\s*"([^"]+)"/);

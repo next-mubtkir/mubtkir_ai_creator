@@ -14,7 +14,7 @@ frappe.ui.form.on('AI Session', {
                 wrapper.$wrapper.find('.mubtkir-rendered').remove();
 
                 const html = msgs.map(m => {
-                    const role = m.role === 'user' ? 'User' : 'Bot';
+                    const role = m.role === 'user' ? __('User') : __('Bot');
                     const color = m.role === 'user' ? 'var(--blue-500)' : 'var(--green-600)';
                     const bg = m.role === 'user' ? 'var(--blue-50)' : 'var(--green-50)';
                     let text = '';
@@ -23,7 +23,7 @@ frappe.ui.form.on('AI Session', {
                     } else if (Array.isArray(m.content)) {
                         text = m.content.filter(b => b.type === 'text').map(b => b.text || '').join('\n');
                         const tools = m.content.filter(b => b.type === 'tool_use');
-                        if (tools.length) text += '\n[Tools: ' + tools.map(t => t.name).join(', ') + ']';
+                        if (tools.length) text += `\n[${__('Tools')}: ${tools.map(t => t.name).join(', ')}]`;
                     }
                     if (!text) return '';
                     return `<div style="padding:10px 14px;margin:4px 0;border-radius:8px;background:${bg};border-left:3px solid ${color}">

@@ -17,7 +17,7 @@ frappe.ui.form.on('AI Action Log', {
 				.replace(/https?:\/\/[^\s,}"]+/g, '')
 				.replace(/\\n/g, ' ')
 				.substring(0, 500);
-			frm.dashboard.add_comment(`<b>Error:</b> ${frappe.utils.escape_html(cleanErr)}`, 'red', true);
+			frm.dashboard.add_comment(`<b>${__('Error')}:</b> ${frappe.utils.escape_html(cleanErr)}`, 'red', true);
 		}
 
 		// Undo button
@@ -27,18 +27,18 @@ frappe.ui.form.on('AI Action Log', {
 				args: { log_name: frm.doc.name },
 				callback: function (r) {
 					if (!(r.message || {}).can_rollback) return;
-					frm.add_custom_button('Undo This Change', function () {
+					frm.add_custom_button(__('Undo This Change'), function () {
 						frappe.confirm(
-							'This will restore the fields changed by this action on <b>' + frappe.utils.escape_html(frm.doc.client_site || '') + '</b>. This is a real operation on the client account. Continue?',
+							__('This will restore the fields changed by this action on <b>{0}</b>. This is a real operation on the client account. Continue?', [frappe.utils.escape_html(frm.doc.client_site || '')]),
 							function () {
-								frappe.dom.freeze('Reverting...');
+								frappe.dom.freeze(__('Reverting...'));
 								frappe.call({
 									method: 'mubtkir_ai_creator.lib.rollback.run_rollback',
 									args: { log_name: frm.doc.name },
 									callback: function (res) {
 										frappe.dom.unfreeze();
 										const m = res.message || {};
-										frappe.show_alert({ message: 'Reverted: ' + (m.restored_fields || []).join(', '), indicator: 'green' }, 6);
+										frappe.show_alert({ message: __('Reverted: {0}', [(m.restored_fields || []).join(', ')]), indicator: 'green' }, 6);
 										frm.reload_doc();
 									},
 									error: () => frappe.dom.unfreeze(),
@@ -51,7 +51,7 @@ frappe.ui.form.on('AI Action Log', {
 		}
 
 		// Copy report button
-		frm.add_custom_button('Copy Error Report', function () {
+		frm.add_custom_button(__('Copy Error Report'), function () {
 			const report = [
 				'Log: ' + frm.doc.name,
 				'Time: ' + (frm.doc.timestamp || ''),
@@ -69,7 +69,7 @@ frappe.ui.form.on('AI Action Log', {
 				frm.doc.tool_output || '',
 			].join('\n');
 			frappe.utils.copy_to_clipboard(report);
-			frappe.show_alert({ message: 'Copied', indicator: 'green' }, 2);
+			frappe.show_alert({ message: __('Copied'), indicator: 'green' }, 2);
 		}).addClass('btn-primary');
 	},
 });

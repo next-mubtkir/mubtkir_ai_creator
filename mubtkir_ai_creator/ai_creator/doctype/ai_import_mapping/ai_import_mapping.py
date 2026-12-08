@@ -10,4 +10,4 @@ class AIImportMapping(Document):
             try:
                 json.loads(self.mapping_data)
             except (json.JSONDecodeError, TypeError):
-                frappe.throw("Mapping data must be valid JSON")
+                frappe.throw(frappe._("Mapping data must be valid JSON"))

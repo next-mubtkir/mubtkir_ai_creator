@@ -16,8 +16,8 @@ frappe.ui.form.on('AI Client Site', {
 					frm.dashboard.set_headline_alert(
 						`<span class="indicator ${m.ok ? 'green' : 'red'}">${
 							m.ok
-								? 'Connected — Frappe ' + (m.frappe_version || '') + ' / ERPNext ' + (m.erpnext_version || '')
-								: 'Failed — ' + (m.error || '')
+								? __('Connected — Frappe {0} / ERPNext {1}', [m.frappe_version || '', m.erpnext_version || ''])
+								: __('Failed — {0}', [m.error || ''])
 						}</span>`
 					);
 				},
@@ -89,7 +89,7 @@ frappe.ui.form.on('AI Client Site', {
 				const $wrapper = d.fields_dict.results.$wrapper;
 
 				if (!rows.length) {
-					$wrapper.html('<div class="text-muted text-center" style="padding:20px;">No items found for this type</div>');
+					$wrapper.html(`<div class="text-muted text-center" style="padding:20px;">${__('No items found for this type')}</div>`);
 					d.get_primary_btn().prop('disabled', true);
 					return;
 				}

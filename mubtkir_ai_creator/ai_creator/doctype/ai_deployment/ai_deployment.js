@@ -16,7 +16,7 @@ frappe.ui.form.on('AI Deployment', {
 		if (['Draft', 'Previewed', 'Pending Approval'].includes(st) && frm.doc.source_mode === 'Copy from Client') {
 			frm.add_custom_button(__('Browse Available'), function () {
 				if (!frm.doc.source_client || !frm.doc.deployment_type) {
-					frappe.msgprint('Select source client and deployment type first');
+					frappe.msgprint(__('Select source client and deployment type first'));
 					return;
 				}
 				var d = new frappe.ui.Dialog({
@@ -84,7 +84,7 @@ frappe.ui.form.on('AI Deployment', {
 						frappe.msgprint({
 							title: __('نتيجة المعاينة'),
 							indicator: 'blue',
-							message: '<div ><b>' + frappe.utils.escape_html((r.message || {}).summary || '') + '</b><br><br>Review Targets table for details before approval.</div>',
+							message: '<div ><b>' + frappe.utils.escape_html((r.message || {}).summary || '') + '</b><br><br>' + __('Review Targets table for details before approval.') + '</div>',
 						});
 					},
 					error: function () { frappe.dom.unfreeze(); },
@@ -101,9 +101,9 @@ frappe.ui.form.on('AI Deployment', {
 					if (t.compatibility === 'Warning') warn++;
 				});
 				frappe.confirm(
-					'Will deploy to <b>' + (frm.doc.targets || []).length + '</b> clients.<br>Incompatible: <b>' + bad + '</b> — Warnings: <b>' + warn + '</b><br><br>Incompatible clients will be marked Failed without stopping others.<br><b>Continue?</b>',
+					__('Will deploy to <b>{0}</b> clients.<br>Incompatible: <b>{1}</b> — Warnings: <b>{2}</b><br><br>Incompatible clients will be marked Failed without stopping others.<br><b>Continue?</b>', [(frm.doc.targets || []).length, bad, warn]),
 					function () {
-						frappe.dom.freeze('Deploying to clients...');
+						frappe.dom.freeze(__('Deploying to clients...'));
 						frappe.call({
 							method: 'mubtkir_ai_creator.ai_creator.doctype.ai_deployment.ai_deployment.approve_and_execute',
 							args: { name: frm.doc.name },
@@ -112,9 +112,9 @@ frappe.ui.form.on('AI Deployment', {
 								frm.reload_doc();
 								var o = r.message || {};
 								frappe.msgprint({
-									title: 'Deployment Complete',
+									title: __('Deployment Complete'),
 									indicator: o.failed ? 'orange' : 'green',
-									message: 'Succeeded: <b>' + (o.success||0) + '</b> — Failed: <b>' + (o.failed||0) + '</b> — Skipped: <b>' + (o.skipped||0) + '</b>',
+									message: __('Succeeded: <b>{0}</b> — Failed: <b>{1}</b> — Skipped: <b>{2}</b>', [o.success||0, o.failed||0, o.skipped||0]),
 								});
 							},
 							error: function () { frappe.dom.unfreeze(); },

@@ -67,7 +67,7 @@ def get_llm_config():
     doc = frappe.get_single("AI Settings")
     key = doc.get_password("api_key", raise_exception=False)
     if not key and doc.llm_provider != "Ollama":
-        frappe.throw("LLM API Key is not configured in AI Settings")
+        frappe.throw(frappe._("LLM API Key is not configured in AI Settings"))
     limits = get_limits()
     return {
         "provider": doc.llm_provider or "Anthropic",
@@ -85,7 +85,7 @@ def get_whisper_key():
     doc = frappe.get_single("AI Settings")
     key = doc.get_password("whisper_api_key", raise_exception=False)
     if not key:
-        frappe.throw("OpenAI Whisper API Key is not configured in AI Settings")
+        frappe.throw(frappe._("OpenAI Whisper API Key is not configured in AI Settings"))
     return key
 
 

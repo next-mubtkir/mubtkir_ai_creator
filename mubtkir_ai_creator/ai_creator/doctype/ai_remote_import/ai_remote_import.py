@@ -10,16 +10,16 @@ from frappe.utils import now_datetime
 class AIRemoteImport(Document):
     def validate(self):
         if not self.source_file and not self.google_sheet_url:
-            frappe.throw("Please upload a file or enter a Google Sheet URL")
+            frappe.throw(frappe._("Please upload a file or enter a Google Sheet URL"))
 
         if self.batch_size and self.batch_size < 10:
-            frappe.throw("Batch size must be at least 10")
+            frappe.throw(frappe._("Batch size must be at least 10"))
 
         if self.column_mapping:
             try:
                 json.loads(self.column_mapping)
             except (json.JSONDecodeError, TypeError):
-                frappe.throw("Column mapping must be valid JSON")
+                frappe.throw(frappe._("Column mapping must be valid JSON"))
 
     def before_insert(self):
         self.started_by = frappe.session.user

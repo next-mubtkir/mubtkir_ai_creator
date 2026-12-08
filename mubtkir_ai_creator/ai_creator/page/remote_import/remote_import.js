@@ -1,7 +1,7 @@
 frappe.pages["remote-import"].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({
         parent: wrapper,
-        title: "Remote Import",
+        title: __("Remote Import"),
         single_column: true,
     });
     page.main.addClass("remote-import-page");
@@ -14,11 +14,11 @@ class RemoteImportPage {
         this.wrapper = page.main;
         this.current_step = 0;
         this.steps = [
-            { key: "connect", label: "Connect" },
-            { key: "upload", label: "Upload" },
-            { key: "mapping", label: "Mapping" },
-            { key: "preview", label: "Preview" },
-            { key: "import", label: "Import" },
+            { key: "connect", label: __("Connect") },
+            { key: "upload", label: __("Upload") },
+            { key: "mapping", label: __("Mapping") },
+            { key: "preview", label: __("Preview") },
+            { key: "import", label: __("Import") },
         ];
         this.client_site = null;
         this.remote_doctype = null;
@@ -33,8 +33,8 @@ class RemoteImportPage {
     }
 
     setup_actions() {
-        this.page.set_primary_action("Dashboard", () => this.show_dashboard(), "chart-line");
-        this.page.set_secondary_action("Import History", () => frappe.set_route("List", "AI Import Log"));
+        this.page.set_primary_action(__("Dashboard"), () => this.show_dashboard(), "chart-line");
+        this.page.set_secondary_action(__("Import History"), () => frappe.set_route("List", "AI Import Log"));
     }
 
     render() {
@@ -74,7 +74,7 @@ class RemoteImportPage {
     render_connect_step(container) {
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">Select Client & DocType</div>
+                <div class="ri-panel-title">${__("Select Client & DocType")}</div>
                 <div class="ri-form-row">
                     <div id="ri-client-field"></div>
                     <div id="ri-doctype-field"></div>
@@ -83,21 +83,21 @@ class RemoteImportPage {
                 <div id="ri-connection-result"></div>
             </div>
             <div class="ri-actions">
-                <button class="btn btn-primary btn-sm" id="ri-btn-test">Test Connection</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-next-1" disabled>Next →</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-test">${__("Test Connection")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-1" disabled>${__("Next")} →</button>
             </div>
         `);
 
         this.client_control = frappe.ui.form.make_control({
             parent: container.find("#ri-client-field"),
-            df: { fieldname: "client_site", fieldtype: "Link", options: "AI Client Site", label: "Client Site", reqd: 1, get_query: () => ({ filters: { is_active: 1 } }) },
+            df: { fieldname: "client_site", fieldtype: "Link", options: "AI Client Site", label: __("Client Site"), reqd: 1, get_query: () => ({ filters: { is_active: 1 } }) },
             render_input: true,
         });
         if (this.client_site) this.client_control.set_value(this.client_site);
 
         this.doctype_control = frappe.ui.form.make_control({
             parent: container.find("#ri-doctype-field"),
-            df: { fieldname: "remote_doctype", fieldtype: "Data", label: "Remote DocType", reqd: 1, description: "Type to search available DocTypes" },
+            df: { fieldname: "remote_doctype", fieldtype: "Data", label: __("Remote DocType"), reqd: 1, description: __("Type to search available DocTypes") },
             render_input: true,
         });
         if (this.remote_doctype) this.doctype_control.set_value(this.remote_doctype);
@@ -127,7 +127,7 @@ class RemoteImportPage {
 
         this.import_type_control = frappe.ui.form.make_control({
             parent: container.find("#ri-import-type-field"),
-            df: { fieldname: "import_type", fieldtype: "Select", label: "Import Type",
+            df: { fieldname: "import_type", fieldtype: "Select", label: __("Import Type"),
                   options: "Insert\nUpdate\nInsert if Missing\nUpdate if Exists\nSubmit\nCancel\nRename", default: "Insert" },
             render_input: true,
         });
@@ -137,16 +137,16 @@ class RemoteImportPage {
             this.client_site = this.client_control.get_value();
             this.remote_doctype = this.doctype_control.get_value();
             this.import_type = this.import_type_control.get_value();
-            if (!this.client_site || !this.remote_doctype) { frappe.msgprint("Please select a client and DocType"); return; }
+            if (!this.client_site || !this.remote_doctype) { frappe.msgprint(__("Please select a client and DocType")); return; }
             this.next_step();
         });
     }
 
     test_connection(container) {
         const client = this.client_control.get_value();
-        if (!client) { frappe.msgprint("Please select a client first"); return; }
+        if (!client) { frappe.msgprint(__("Please select a client first")); return; }
         const rd = container.find("#ri-connection-result");
-        rd.html(`<div class="text-muted" style="padding:12px">Testing connection...</div>`);
+        rd.html(`<div class="text-muted" style="padding:12px">${__("Testing connection...")}</div>`);
         frappe.call({
             method: "mubtkir_ai_creator.api.importer.test_connection",
             args: { client_site: client },
@@ -155,13 +155,13 @@ class RemoteImportPage {
                 this.connection_info = info;
                 if (info.status === "Connected") {
                     rd.html(`<div class="ri-connection-status success"><span>✓</span><div>
-                        <strong>Connected</strong>
-                        <div style="font-size:12px">User: ${info.user} | ERPNext: ${info.versions?.erpnext||"—"} | Frappe: ${info.versions?.frappe||"—"} | Latency: ${info.latency_ms}ms</div>
+                        <strong>${__("Connected")}</strong>
+                        <div style="font-size:12px">${__("User")}: ${info.user} | ERPNext: ${info.versions?.erpnext||"—"} | Frappe: ${info.versions?.frappe||"—"} | ${__("Latency")}: ${info.latency_ms}ms</div>
                     </div></div>`);
                     container.find("#ri-btn-next-1").prop("disabled", false);
                 } else {
                     rd.html(`<div class="ri-connection-status error"><span>✗</span><div>
-                        <strong>Connection Failed</strong>
+                        <strong>${__("Connection Failed")}</strong>
                         <div style="font-size:12px">${info.error||""}</div>
                     </div></div>`);
                 }
@@ -173,29 +173,29 @@ class RemoteImportPage {
     render_upload_step(container) {
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">Upload Data File</div>
+                <div class="ri-panel-title">${__("Upload Data File")}</div>
                 <div id="ri-file-upload-area">
                     <div class="ri-upload-zone" id="ri-drop-zone" style="cursor:pointer">
                         <div style="font-size:36px;margin-bottom:8px">📁</div>
-                        <div style="font-weight:600">Click to select an Excel or CSV file</div>
+                        <div style="font-weight:600">${__("Click to select an Excel or CSV file")}</div>
                         <div style="font-size:12px;color:var(--text-muted);margin-top:4px">.xlsx, .xls, .csv</div>
                     </div>
                 </div>
                 <div id="ri-file-info" style="margin-top:12px"></div>
-                <div style="margin:20px 0 8px;text-align:center;color:var(--text-muted);font-size:13px">— or —</div>
-                <div class="ri-panel-title" style="font-size:13px">Google Sheet URL</div>
+                <div style="margin:20px 0 8px;text-align:center;color:var(--text-muted);font-size:13px">— ${__("or")} —</div>
+                <div class="ri-panel-title" style="font-size:13px">${__("Google Sheet URL")}</div>
                 <div style="display:flex;gap:8px;align-items:center">
                     <input type="text" id="ri-gsheet-url" class="form-control input-sm" placeholder="https://docs.google.com/spreadsheets/d/..." style="flex:1">
-                    <button class="btn btn-xs btn-default" id="ri-btn-load-gsheet">Load</button>
+                    <button class="btn btn-xs btn-default" id="ri-btn-load-gsheet">${__("Load")}</button>
                 </div>
                 <div id="ri-gsheet-info" style="margin-top:8px"></div>
                 <div style="margin-top:16px;text-align:center">
-                    <button class="btn btn-xs btn-default" id="ri-btn-download-template">⬇ Download Import Template</button>
+                    <button class="btn btn-xs btn-default" id="ri-btn-download-template">⬇ ${__("Download Import Template")}</button>
                 </div>
             </div>
             <div class="ri-actions">
-                <button class="btn btn-default btn-sm" id="ri-btn-prev-2">← Back</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-next-2" disabled>Next →</button>
+                <button class="btn btn-default btn-sm" id="ri-btn-prev-2">← ${__("Back")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-2" disabled>${__("Next")} →</button>
             </div>
         `);
 
@@ -208,7 +208,7 @@ class RemoteImportPage {
                     container.find("#ri-drop-zone").addClass("has-file").html(`
                         <div style="font-size:36px;margin-bottom:8px">✅</div>
                         <div style="font-weight:600">${frappe.utils.escape_html(file_doc.file_name)}</div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Click to change file</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${__("Click to change file")}</div>
                     `);
                     container.find("#ri-btn-next-2").prop("disabled", false);
                 },
@@ -221,11 +221,11 @@ class RemoteImportPage {
         container.find("#ri-btn-load-gsheet").on("click", () => {
             const url = container.find("#ri-gsheet-url").val();
             if (!url || !url.includes("docs.google.com/spreadsheets")) {
-                frappe.msgprint("Please enter a valid Google Sheet URL");
+                frappe.msgprint(__("Please enter a valid Google Sheet URL"));
                 return;
             }
             const info = container.find("#ri-gsheet-info");
-            info.html(`<span class="text-muted">Loading Google Sheet...</span>`);
+            info.html(`<span class="text-muted">${__("Loading Google Sheet...")}</span>`);
             frappe.call({
                 method: "mubtkir_ai_creator.api.importer.preview_google_sheet",
                 args: { url: url, limit: 5 },
@@ -238,17 +238,17 @@ class RemoteImportPage {
                     container.find("#ri-drop-zone").addClass("has-file").html(`
                         <div style="font-size:36px;margin-bottom:8px">✅</div>
                         <div style="font-weight:600">${frappe.utils.escape_html(d.file_name)}</div>
-                        <div style="font-size:12px;color:var(--text-muted)">Google Sheet — ${d.total_rows} rows</div>
+                        <div style="font-size:12px;color:var(--text-muted)">${__("Google Sheet — {0} rows", [d.total_rows])}</div>
                     `);
-                    info.html(`<span class="text-success">✓ Loaded ${d.total_rows} rows</span>`);
+                    info.html(`<span class="text-success">✓ ${__("Loaded {0} rows", [d.total_rows])}</span>`);
                     container.find("#ri-btn-next-2").prop("disabled", false);
                 },
-                error: () => { info.html(`<span class="text-danger">Failed to load — make sure the sheet is public</span>`); },
+                error: () => { info.html(`<span class="text-danger">${__("Failed to load — make sure the sheet is public")}</span>`); },
             });
         });
         container.find("#ri-btn-prev-2").on("click", () => this.prev_step());
         container.find("#ri-btn-next-2").on("click", () => {
-            if (!this.file_url) { frappe.msgprint("Please upload a file first"); return; }
+            if (!this.file_url) { frappe.msgprint(__("Please upload a file first")); return; }
             this.load_metadata_and_preview().then(() => this.next_step());
         });
     }
@@ -268,12 +268,12 @@ class RemoteImportPage {
     // ─── Step 3: Mapping ───
     render_mapping_step(container) {
         if (!this.meta || !this.file_data) {
-            container.html(`<div class="text-muted">Loading metadata...</div>`);
+            container.html(`<div class="text-muted">${__("Loading metadata...")}</div>`);
             this.load_metadata_and_preview().then(() => this.render_mapping_step(container));
             return;
         }
 
-        const field_options = [{ value: "", label: "— Skip —" }];
+        const field_options = [{ value: "", label: __("— Skip —") }];
         for (const f of this.meta.fields) {
             const reqd = f.reqd ? " *" : "";
             field_options.push({ value: f.fieldname, label: `${f.label || f.fieldname}${reqd} (${f.fieldtype})` });
@@ -297,21 +297,21 @@ class RemoteImportPage {
         container.html(`
             <div class="ri-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <div class="ri-panel-title" style="margin:0">Field Mapping</div>
+                    <div class="ri-panel-title" style="margin:0">${__("Field Mapping")}</div>
                     <div style="display:flex;gap:8px">
-                        <button class="btn btn-xs btn-default" id="ri-btn-load-mapping">Load Mapping</button>
-                        <button class="btn btn-xs btn-default" id="ri-btn-save-mapping">Save Mapping</button>
+                        <button class="btn btn-xs btn-default" id="ri-btn-load-mapping">${__("Load Mapping")}</button>
+                        <button class="btn btn-xs btn-default" id="ri-btn-save-mapping">${__("Save Mapping")}</button>
                     </div>
                 </div>
                 <table class="ri-mapping-table">
-                    <thead><tr><th style="width:35%">File Column</th><th style="width:5%"></th><th style="width:60%">Target Field</th></tr></thead>
+                    <thead><tr><th style="width:35%">${__("File Column")}</th><th style="width:5%"></th><th style="width:60%">${__("Target Field")}</th></tr></thead>
                     <tbody>${mapping_rows}</tbody>
                 </table>
                 <div id="ri-unmapped-warning" style="margin-top:12px"></div>
             </div>
             <div class="ri-actions">
-                <button class="btn btn-default btn-sm" id="ri-btn-prev-3">← Back</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-next-3">Next →</button>
+                <button class="btn btn-default btn-sm" id="ri-btn-prev-3">← ${__("Back")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-3">${__("Next")} →</button>
             </div>
         `);
 
@@ -324,7 +324,7 @@ class RemoteImportPage {
         container.find("#ri-btn-prev-3").on("click", () => this.prev_step());
         container.find("#ri-btn-next-3").on("click", () => {
             if (this._has_unmapped_required) {
-                frappe.msgprint({ title: "Cannot proceed", message: "Please map all required fields before continuing", indicator: "red" });
+                frappe.msgprint({ title: __("Cannot proceed"), message: __("Please map all required fields before continuing"), indicator: "red" });
                 return;
             }
             this.next_step();
@@ -346,14 +346,14 @@ class RemoteImportPage {
                 let html = "";
                 if (hard_required.length) {
                     const fields = hard_required.map(f => f.label || f.fieldname).join(", ");
-                    html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px">⚠ Unmapped required fields: ${fields}</div>`;
+                    html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px">⚠ ${__("Unmapped required fields: {0}", [fields])}</div>`;
                 }
                 if (conditional.length) {
                     const cfields = conditional.map(f => f.label || f.fieldname).join(", ");
-                    html += `<div class="text-warning" style="font-size:13px">⚠ Conditionally required fields (may cause errors): ${cfields}</div>`;
+                    html += `<div class="text-warning" style="font-size:13px">⚠ ${__("Conditionally required fields (may cause errors): {0}", [cfields])}</div>`;
                 }
                 if (!hard_required.length && !conditional.length) {
-                    html = `<div class="text-success" style="font-size:13px">✓ All required fields are mapped</div>`;
+                    html = `<div class="text-success" style="font-size:13px">✓ ${__("All required fields are mapped")}</div>`;
                 }
                 w.html(html);
             },
@@ -362,18 +362,18 @@ class RemoteImportPage {
 
     save_mapping_dialog() {
         const d = new frappe.ui.Dialog({
-            title: "Save Mapping",
+            title: __("Save Mapping"),
             fields: [
-                { fieldname: "title", fieldtype: "Data", label: "Mapping Name", reqd: 1 },
-                { fieldname: "is_default", fieldtype: "Check", label: "Default Mapping" },
-                { fieldname: "notes", fieldtype: "Small Text", label: "Notes" },
+                { fieldname: "title", fieldtype: "Data", label: __("Mapping Name"), reqd: 1 },
+                { fieldname: "is_default", fieldtype: "Check", label: __("Default Mapping") },
+                { fieldname: "notes", fieldtype: "Small Text", label: __("Notes") },
             ],
-            primary_action_label: "Save",
+            primary_action_label: __("Save"),
             primary_action: (v) => {
                 frappe.call({
                     method: "mubtkir_ai_creator.api.importer.save_mapping",
                     args: { mapping_title: v.title, client_site: this.client_site, doctype: this.remote_doctype, mapping_data: JSON.stringify(this.mapping), is_default: v.is_default?1:0, notes: v.notes||"" },
-                    callback: () => { frappe.show_alert({ message: "Mapping saved", indicator: "green" }); d.hide(); },
+                    callback: () => { frappe.show_alert({ message: __("Mapping saved"), indicator: "green" }); d.hide(); },
                 });
             },
         });
@@ -386,11 +386,11 @@ class RemoteImportPage {
             args: { client_site: this.client_site, doctype: this.remote_doctype },
             callback: (r) => {
                 const mappings = r.message || [];
-                if (!mappings.length) { frappe.msgprint("No saved mappings for this DocType"); return; }
+                if (!mappings.length) { frappe.msgprint(__("No saved mappings for this DocType")); return; }
                 const d = new frappe.ui.Dialog({
-                    title: "Load Mapping",
-                    fields: [{ fieldname: "mapping", fieldtype: "Select", label: "Mapping", options: mappings.map(m=>m.mapping_title).join("\n"), reqd: 1 }],
-                    primary_action_label: "Load",
+                    title: __("Load Mapping"),
+                    fields: [{ fieldname: "mapping", fieldtype: "Select", label: __("Mapping"), options: mappings.map(m=>m.mapping_title).join("\n"), reqd: 1 }],
+                    primary_action_label: __("Load"),
                     primary_action: (v) => {
                         frappe.call({
                             method: "mubtkir_ai_creator.api.importer.load_mapping",
@@ -416,17 +416,17 @@ class RemoteImportPage {
 
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">Data Preview <span style="font-weight:normal;color:var(--text-muted);font-size:12px">(${this.file_data.total_rows} rows — showing ${Math.min(20,this.file_data.total_rows)})</span></div>
+                <div class="ri-panel-title">${__("Data Preview")} <span style="font-weight:normal;color:var(--text-muted);font-size:12px">(${__("{0} rows — showing {1}", [this.file_data.total_rows, Math.min(20,this.file_data.total_rows)])})</span></div>
                 <div class="ri-preview-wrapper"><table class="ri-preview-table"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
             </div>
             <div id="ri-validation-panel"></div>
             <div class="ri-panel">
-                <div class="ri-panel-title">Import Options</div>
+                <div class="ri-panel-title">${__("Import Options")}</div>
                 <div id="ri-import-options"></div>
             </div>
             <div class="ri-actions">
-                <button class="btn btn-default btn-sm" id="ri-btn-prev-4">← Back</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-start-import" disabled>Start Import ⚡</button>
+                <button class="btn btn-default btn-sm" id="ri-btn-prev-4">← ${__("Back")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-start-import" disabled>${__("Start Import")} ⚡</button>
             </div>
         `);
         this.render_import_options(container.find("#ri-import-options"));
@@ -435,7 +435,7 @@ class RemoteImportPage {
 
         // Run pre-import validation
         const vp = container.find("#ri-validation-panel");
-        vp.html(`<div class="ri-panel"><div class="text-muted" style="padding:12px">Validating data...</div></div>`);
+        vp.html(`<div class="ri-panel"><div class="text-muted" style="padding:12px">${__("Validating data...")}</div></div>`);
         const file_source = this.file_url === "__google_sheet__" ? this.google_sheet_url : this.file_url;
         frappe.call({
             method: "mubtkir_ai_creator.api.importer.validate_data",
@@ -450,27 +450,27 @@ class RemoteImportPage {
                 if (v.warnings_count > 0) {
                     const warn_rows = (v.warnings || []).slice(0, 30).map(w => {
                         const msgs = (w.warnings || []).map(m => frappe.utils.escape_html(m)).join("<br>");
-                        return `<tr><td style="color:var(--orange-500);font-weight:600;white-space:nowrap;padding:8px 12px">Row ${w.row}</td><td style="padding:8px 12px">${msgs}</td></tr>`;
+                        return `<tr><td style="color:var(--orange-500);font-weight:600;white-space:nowrap;padding:8px 12px">${__("Row {0}", [w.row])}</td><td style="padding:8px 12px">${msgs}</td></tr>`;
                     }).join("");
                     vp.html(`
                         <div class="ri-panel">
-                            <div class="ri-panel-title" style="color:var(--orange-600)">⚠ Validation Warnings (${v.warnings_count} rows)</div>
+                            <div class="ri-panel-title" style="color:var(--orange-600)">⚠ ${__("Validation Warnings ({0} rows)", [v.warnings_count])}</div>
                             <div style="max-height:250px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--border-radius)">
                                 <table style="width:100%;font-size:13px;border-collapse:collapse">
-                                    <thead><tr style="background:var(--bg-light-gray)"><th style="padding:8px 12px;text-align:left">Row</th><th style="padding:8px 12px;text-align:left">Warning</th></tr></thead>
+                                    <thead><tr style="background:var(--bg-light-gray)"><th style="padding:8px 12px;text-align:left">${__("Row")}</th><th style="padding:8px 12px;text-align:left">${__("Warning")}</th></tr></thead>
                                     <tbody>${warn_rows}</tbody>
                                 </table>
                             </div>
-                            <div style="margin-top:8px;font-size:12px;color:var(--text-muted)">You can still proceed — these are warnings, not blocking errors.</div>
+                            <div style="margin-top:8px;font-size:12px;color:var(--text-muted)">${__("You can still proceed — these are warnings, not blocking errors.")}</div>
                         </div>
                     `);
                 } else {
-                    vp.html(`<div class="ri-panel"><div class="text-success" style="padding:12px;font-size:14px">✓ Validation passed — no issues detected</div></div>`);
+                    vp.html(`<div class="ri-panel"><div class="text-success" style="padding:12px;font-size:14px">✓ ${__("Validation passed — no issues detected")}</div></div>`);
                 }
                 container.find("#ri-btn-start-import").prop("disabled", false);
             },
             error: () => {
-                vp.html(`<div class="ri-panel"><div class="text-muted" style="padding:12px">Validation skipped — could not connect</div></div>`);
+                vp.html(`<div class="ri-panel"><div class="text-muted" style="padding:12px">${__("Validation skipped — could not connect")}</div></div>`);
                 container.find("#ri-btn-start-import").prop("disabled", false);
             },
         });
@@ -478,19 +478,19 @@ class RemoteImportPage {
 
     render_import_options(container) {
         const opts = [
-            { key: "submit_after_import", label: "Submit After Import", def: false },
-            { key: "skip_failed_rows", label: "Skip Failed Rows", def: true },
-            { key: "send_emails", label: "Send Emails", def: false },
-            { key: "ignore_empty_values", label: "Ignore Empty Values", def: true },
-            { key: "ignore_link_validation", label: "Ignore Link Validation", def: false },
-            { key: "update_child_tables", label: "Update Child Tables", def: false },
-            { key: "import_attachments", label: "Import Attachments", def: false },
-            { key: "run_as_background_job", label: "Run as Background Job", def: true },
+            { key: "submit_after_import", label: __("Submit After Import"), def: false },
+            { key: "skip_failed_rows", label: __("Skip Failed Rows"), def: true },
+            { key: "send_emails", label: __("Send Emails"), def: false },
+            { key: "ignore_empty_values", label: __("Ignore Empty Values"), def: true },
+            { key: "ignore_link_validation", label: __("Ignore Link Validation"), def: false },
+            { key: "update_child_tables", label: __("Update Child Tables"), def: false },
+            { key: "import_attachments", label: __("Import Attachments"), def: false },
+            { key: "run_as_background_job", label: __("Run as Background Job"), def: true },
         ];
         this.import_options = {};
         const html = opts.map(o => { this.import_options[o.key] = o.def; return `<label class="ri-option-item"><input type="checkbox" data-key="${o.key}" ${o.def?"checked":""}><span>${o.label}</span></label>`; }).join("");
         container.html(`<div class="ri-options-grid">${html}</div>
-            <div style="margin-top:12px"><label style="font-size:13px">Batch Size: <input type="number" id="ri-batch-size" value="200" min="10" max="5000" style="width:80px;margin-right:8px" class="input-with-feedback form-control input-xs"></label></div>`);
+            <div style="margin-top:12px"><label style="font-size:13px">${__("Batch Size")}: <input type="number" id="ri-batch-size" value="200" min="10" max="5000" style="width:80px;margin-right:8px" class="input-with-feedback form-control input-xs"></label></div>`);
         container.find("input[type=checkbox]").on("change", e => { this.import_options[$(e.target).data("key")] = e.target.checked; });
     }
 
@@ -512,7 +512,7 @@ class RemoteImportPage {
             await frappe.call({ method: "mubtkir_ai_creator.api.importer.start_import", args: { import_name: this.import_doc.name } });
             this.next_step();
         } catch (e) {
-            frappe.msgprint({ title: "Error", message: e.message || "Failed to start import", indicator: "red" });
+            frappe.msgprint({ title: __("Error"), message: e.message || __("Failed to start import"), indicator: "red" });
         }
     }
 
@@ -520,7 +520,7 @@ class RemoteImportPage {
     render_import_step(container) {
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">Import Progress — ${this.import_doc?.name||""}</div>
+                <div class="ri-panel-title">${__("Import Progress")} — ${this.import_doc?.name||""}</div>
                 <div class="ri-progress-container">
                     <div class="ri-progress-bar-wrapper">
                         <div class="ri-progress-bar" id="ri-pbar" style="width:0%"></div>
@@ -528,21 +528,21 @@ class RemoteImportPage {
                     </div>
                 </div>
                 <div class="ri-progress-stats">
-                    <div class="ri-stat success"><div class="ri-stat-value" id="ri-stat-imported">0</div><div class="ri-stat-label">Imported</div></div>
-                    <div class="ri-stat error"><div class="ri-stat-value" id="ri-stat-failed">0</div><div class="ri-stat-label">Failed</div></div>
-                    <div class="ri-stat warning"><div class="ri-stat-value" id="ri-stat-skipped">0</div><div class="ri-stat-label">Skipped</div></div>
-                    <div class="ri-stat"><div class="ri-stat-value" id="ri-stat-total">${this.file_data?.total_rows||0}</div><div class="ri-stat-label">Total</div></div>
-                    <div class="ri-stat"><div class="ri-stat-value" id="ri-stat-batch">0/0</div><div class="ri-stat-label">Batch</div></div>
+                    <div class="ri-stat success"><div class="ri-stat-value" id="ri-stat-imported">0</div><div class="ri-stat-label">${__("Imported")}</div></div>
+                    <div class="ri-stat error"><div class="ri-stat-value" id="ri-stat-failed">0</div><div class="ri-stat-label">${__("Failed")}</div></div>
+                    <div class="ri-stat warning"><div class="ri-stat-value" id="ri-stat-skipped">0</div><div class="ri-stat-label">${__("Skipped")}</div></div>
+                    <div class="ri-stat"><div class="ri-stat-value" id="ri-stat-total">${this.file_data?.total_rows||0}</div><div class="ri-stat-label">${__("Total")}</div></div>
+                    <div class="ri-stat"><div class="ri-stat-value" id="ri-stat-batch">0/0</div><div class="ri-stat-label">${__("Batch")}</div></div>
                 </div>
                 <div id="ri-import-status" style="margin-top:16px;text-align:center"></div>
             </div>
             <div id="ri-error-panel"></div>
             <div class="ri-actions">
-                <button class="btn btn-danger btn-sm" id="ri-btn-cancel-import">Cancel</button>
-                <button class="btn btn-default btn-sm" id="ri-btn-new-import" style="display:none">New Import</button>
-                <button class="btn btn-success btn-sm" id="ri-btn-reimport-gsheet" style="display:none">🔄 Re-import from Sheet</button>
-                <button class="btn btn-warning btn-sm" id="ri-btn-retry" style="display:none">Retry Failed</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-resume" style="display:none">Resume</button>
+                <button class="btn btn-danger btn-sm" id="ri-btn-cancel-import">${__("Cancel")}</button>
+                <button class="btn btn-default btn-sm" id="ri-btn-new-import" style="display:none">${__("New Import")}</button>
+                <button class="btn btn-success btn-sm" id="ri-btn-reimport-gsheet" style="display:none">🔄 ${__("Re-import from Sheet")}</button>
+                <button class="btn btn-warning btn-sm" id="ri-btn-retry" style="display:none">${__("Retry Failed")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-resume" style="display:none">${__("Resume")}</button>
             </div>
         `);
         container.find("#ri-btn-cancel-import").on("click", () => this.cancel_import());
@@ -596,7 +596,7 @@ class RemoteImportPage {
             callback: (r) => { if (r.message) this.update_progress_ui(r.message); },
         });
 
-        $("#ri-import-status").html(`<div style="font-size:18px;font-weight:700;color:var(--${color}-600)">${icon} ${status}</div>`);
+        $("#ri-import-status").html(`<div style="font-size:18px;font-weight:700;color:var(--${color}-600)">${icon} ${__(status)}</div>`);
         $("#ri-btn-cancel-import").hide();
         $("#ri-btn-new-import").show();
         // Show Re-import button if source was Google Sheet
@@ -620,18 +620,18 @@ class RemoteImportPage {
                     const rows = errors.slice(0,50).map(e => {
                         const msg = this._extract_error_message(e.error);
                         return `<tr>
-                            <td style="color:var(--red-500);font-weight:600;white-space:nowrap;padding:8px 12px">Row ${e.row}</td>
+                            <td style="color:var(--red-500);font-weight:600;white-space:nowrap;padding:8px 12px">${__("Row {0}", [e.row])}</td>
                             <td style="padding:8px 12px">${frappe.utils.escape_html(msg)}</td>
                         </tr>`;
                     }).join("");
                     $("#ri-error-panel").html(`
                         <div class="ri-panel">
-                            <div class="ri-panel-title">Errors (${errors.length})</div>
+                            <div class="ri-panel-title">${__("Errors ({0})", [errors.length])}</div>
                             <div style="max-height:350px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--border-radius)">
                                 <table style="width:100%;font-size:13px;border-collapse:collapse">
                                     <thead><tr style="background:var(--bg-light-gray)">
-                                        <th style="padding:8px 12px;text-align:left">Row</th>
-                                        <th style="padding:8px 12px;text-align:left">Error</th>
+                                        <th style="padding:8px 12px;text-align:left">${__("Row")}</th>
+                                        <th style="padding:8px 12px;text-align:left">${__("Error")}</th>
                                     </tr></thead>
                                     <tbody>${rows}</tbody>
                                 </table>
@@ -668,7 +668,7 @@ class RemoteImportPage {
     }
 
     cancel_import() {
-        frappe.confirm("Cancel this import?", () => {
+        frappe.confirm(__("Cancel this import?"), () => {
             frappe.call({ method: "mubtkir_ai_creator.api.importer.cancel_import", args: { import_name: this.import_doc.name }, callback: () => this.on_import_complete({ status: "Cancelled" }) });
         });
     }
@@ -677,24 +677,24 @@ class RemoteImportPage {
         frappe.call({
             method: "mubtkir_ai_creator.api.importer.resume_import",
             args: { import_name: this.import_doc.name },
-            callback: () => { frappe.show_alert({ message: "Import resumed", indicator: "blue" }); this.render_import_step(this.wrapper.find(".ri-step-content")); },
+            callback: () => { frappe.show_alert({ message: __("Import resumed"), indicator: "blue" }); this.render_import_step(this.wrapper.find(".ri-step-content")); },
         });
     }
 
     reimport_from_gsheet() {
-        frappe.confirm("Re-import latest data from the same Google Sheet with the same mapping?", () => {
+        frappe.confirm(__("Re-import latest data from the same Google Sheet with the same mapping?"), () => {
             // Reuse saved mapping and settings from the previous import
             const prev = this.import_doc;
             frappe.call({
                 method: "frappe.client.get",
                 args: { doctype: "AI Remote Import", name: prev.name },
                 freeze: true,
-                freeze_message: "Loading previous import settings...",
+                freeze_message: __("Loading previous import settings..."),
                 callback: (r) => {
                     const doc = r.message;
                     const gsheet_url = doc.google_sheet_url;
                     if (!gsheet_url) {
-                        frappe.msgprint("No Google Sheet URL found on this import.");
+                        frappe.msgprint(__("No Google Sheet URL found on this import."));
                         return;
                     }
                     // Set state from previous import
@@ -710,7 +710,7 @@ class RemoteImportPage {
                         method: "mubtkir_ai_creator.api.importer.preview_google_sheet",
                         args: { url: gsheet_url, limit: 5 },
                         freeze: true,
-                        freeze_message: "Reading latest data from Google Sheet...",
+                        freeze_message: __("Reading latest data from Google Sheet..."),
                         callback: (pr) => {
                             const sheet_data = pr.message;
                             this.file_data = sheet_data;
@@ -725,11 +725,11 @@ class RemoteImportPage {
                                     this.import_doc = null;
                                     this.current_step = 3; // Preview step
                                     this.render();
-                                    frappe.show_alert({ message: `Loaded ${sheet_data.total_rows} rows — review and start import`, indicator: "blue" }, 5);
+                                    frappe.show_alert({ message: __("Loaded {0} rows — review and start import", [sheet_data.total_rows]), indicator: "blue" }, 5);
                                 },
                             });
                         },
-                        error: () => { frappe.msgprint("Failed to read Google Sheet — make sure it's still accessible."); },
+                        error: () => { frappe.msgprint(__("Failed to read Google Sheet — make sure it's still accessible.")); },
                     });
                 },
             });
@@ -743,7 +743,7 @@ class RemoteImportPage {
             callback: (r) => {
                 if (r.message?.retry_import) {
                     this.import_doc = { name: r.message.retry_import };
-                    frappe.show_alert({ message: "Retry import created", indicator: "blue" });
+                    frappe.show_alert({ message: __("Retry import created"), indicator: "blue" });
                     this.render_import_step(this.wrapper.find(".ri-step-content"));
                 }
             },
@@ -761,18 +761,18 @@ class RemoteImportPage {
                 const top_cl = (d.top_clients||[]).map(x => `<tr><td>${x.client_site}</td><td>${x.cnt}</td><td>${x.total_imported}</td></tr>`).join("");
                 this.wrapper.html(`
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-                        <h3>Remote Import Dashboard</h3>
-                        <button class="btn btn-primary btn-sm" id="ri-btn-back-wizard">← New Import</button>
+                        <h3>${__("Remote Import Dashboard")}</h3>
+                        <button class="btn btn-primary btn-sm" id="ri-btn-back-wizard">← ${__("New Import")}</button>
                     </div>
                     <div class="ri-dashboard-grid">
-                        <div class="ri-dashboard-card"><div class="value">${d.total_imports}</div><div class="label">Total Imports</div></div>
-                        <div class="ri-dashboard-card"><div class="value" style="color:var(--green-600)">${d.successful}</div><div class="label">Successful</div></div>
-                        <div class="ri-dashboard-card"><div class="value" style="color:var(--red-600)">${d.failed}</div><div class="label">Failed</div></div>
-                        <div class="ri-dashboard-card"><div class="value">${d.avg_speed}</div><div class="label">Avg Speed (rows/sec)</div></div>
+                        <div class="ri-dashboard-card"><div class="value">${d.total_imports}</div><div class="label">${__("Total Imports")}</div></div>
+                        <div class="ri-dashboard-card"><div class="value" style="color:var(--green-600)">${d.successful}</div><div class="label">${__("Successful")}</div></div>
+                        <div class="ri-dashboard-card"><div class="value" style="color:var(--red-600)">${d.failed}</div><div class="label">${__("Failed")}</div></div>
+                        <div class="ri-dashboard-card"><div class="value">${d.avg_speed}</div><div class="label">${__("Avg Speed (rows/sec)")}</div></div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-                        <div class="ri-panel"><div class="ri-panel-title">Top DocTypes</div><table class="ri-preview-table" style="white-space:normal"><thead><tr><th>DocType</th><th>Count</th><th>Rows</th></tr></thead><tbody>${top_dt||'<tr><td colspan="3" class="text-muted">No data</td></tr>'}</tbody></table></div>
-                        <div class="ri-panel"><div class="ri-panel-title">Top Clients</div><table class="ri-preview-table" style="white-space:normal"><thead><tr><th>Client</th><th>Count</th><th>Rows</th></tr></thead><tbody>${top_cl||'<tr><td colspan="3" class="text-muted">No data</td></tr>'}</tbody></table></div>
+                        <div class="ri-panel"><div class="ri-panel-title">${__("Top DocTypes")}</div><table class="ri-preview-table" style="white-space:normal"><thead><tr><th>${__("DocType")}</th><th>${__("Count")}</th><th>${__("Rows")}</th></tr></thead><tbody>${top_dt||`<tr><td colspan="3" class="text-muted">${__("No data")}</td></tr>`}</tbody></table></div>
+                        <div class="ri-panel"><div class="ri-panel-title">${__("Top Clients")}</div><table class="ri-preview-table" style="white-space:normal"><thead><tr><th>${__("Client")}</th><th>${__("Count")}</th><th>${__("Rows")}</th></tr></thead><tbody>${top_cl||`<tr><td colspan="3" class="text-muted">${__("No data")}</td></tr>`}</tbody></table></div>
                     </div>
                 `);
                 this.wrapper.find("#ri-btn-back-wizard").on("click", () => { this.current_step=0; this.meta=null; this.file_data=null; this.file_url=null; this.file_name=null; this.mapping={}; this.import_doc=null; this.render(); });

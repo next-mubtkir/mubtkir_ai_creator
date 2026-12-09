@@ -160,7 +160,7 @@ def preview_data(file_url, limit=20, child_file_url=None):
     }
 
 
-def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None):
+def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None, default_values=None):
     """Validate mapped data against remote DocType constraints.
 
     Returns a list of warnings/errors per row.
@@ -203,17 +203,25 @@ def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, 
         mapping = json.loads(mapping)
     if isinstance(entity_resolutions, str) and entity_resolutions:
         entity_resolutions = json.loads(entity_resolutions)
+    if isinstance(default_values, str) and default_values:
+        default_values = json.loads(default_values)
+    default_values = default_values or {}
 
+    import re
     warnings = []
 
-    # Check for required/conditional fields that are NOT mapped at all
+    # Check for required/conditional fields that are NOT mapped and have NO default value
     mapped_targets = set(v for v in mapping.values() if v)
     for fn, fi in field_lookup.items():
         if fn == "name":
             continue
         is_required = fi.get("reqd")
-        is_conditional = fi.get("mandatory_depends_on")
-        if (is_required or is_conditional) and fn not in mapped_targets:
+        cond = (fi.get("mandatory_depends_on") or "").strip()
+        is_conditional = False
+        if cond:
+            flags = re.findall(r"doc\.([a-zA-Z0-9_]+)", cond)
+            is_conditional = not flags or any(fl in mapped_targets for fl in flags)
+        if (is_required or is_conditional) and fn not in mapped_targets and not default_values.get(fn):
             label = fi.get("label", fn)
             kind = "Required" if is_required else "Conditionally required"
             warnings.append({"row": 0, "warnings": [f"{kind} field '{label}' is not mapped to any column in the file"]})
@@ -230,8 +238,8 @@ def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, 
             if not field_info:
                 continue
 
-            # Check required
-            if field_info.get("reqd") and not value:
+            # Check required (skip if user provided a default value)
+            if field_info.get("reqd") and not value and not default_values.get(target_field):
                 row_warnings.append(f"Required field '{field_info.get('label', target_field)}' is empty")
 
             # Check data types

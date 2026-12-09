@@ -120,6 +120,7 @@ def run_multi_import(
             "child_source_file": st.get("child_file") or "",
             "source_file_name": st["main_file"].split("/")[-1],
             "column_mapping": json.dumps(st.get("mapping") or {}, ensure_ascii=False),
+            "default_values": json.dumps(st.get("default_values") or {}, ensure_ascii=False),
             "entity_resolutions": json.dumps(entity_resolutions or {}, ensure_ascii=False),
             "batch_size": int(options.get("batch_size") or 200),
             "total_rows": int((st.get("file_data") or {}).get("total_rows") or 0),

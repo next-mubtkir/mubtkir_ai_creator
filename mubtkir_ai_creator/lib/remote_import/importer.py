@@ -79,6 +79,13 @@ def run_import(import_name, start_row=0):
         except Exception:
             entity_resolutions = {}
 
+    default_values = {}
+    if getattr(doc, "default_values", None):
+        try:
+            default_values = json.loads(doc.default_values)
+        except Exception:
+            default_values = {}
+
     # Validate row count against settings
     if max_rows and len(rows) > max_rows:
         frappe.throw(f"Import has {len(rows)} rows which exceeds the maximum of {max_rows}. Adjust the limit in AI Settings.")
@@ -111,6 +118,7 @@ def run_import(import_name, start_row=0):
         doctype_autoname=doctype_autoname,
         remote_doctype=doc.remote_doctype,
         entity_resolutions=entity_resolutions,
+        default_values=default_values,
     )
 
     # Update total

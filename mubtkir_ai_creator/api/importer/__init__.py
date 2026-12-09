@@ -142,7 +142,7 @@ def preview_file(file_url, limit=20, child_file_url=None):
 
 
 @frappe.whitelist()
-def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None):
+def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None, default_values=None):
     _check_permission()
     from mubtkir_ai_creator.lib.remote_import.preview import validate_data as _validate
     return _validate(
@@ -152,7 +152,18 @@ def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, 
         doctype,
         child_file_url=child_file_url,
         entity_resolutions=entity_resolutions,
+        default_values=default_values,
     )
+
+
+@frappe.whitelist()
+def get_field_options(client_site, doctype):
+    """Fetch available Link options from the remote client site for default-value dropdowns."""
+    _check_permission()
+    from mubtkir_ai_creator.lib.client import FrappeSiteClient
+    client = FrappeSiteClient(client_site)
+    resp = client.get_list(doctype, fields=["name"], limit=200)
+    return [r.get("name") for r in (resp.get("data") or []) if r.get("name")]
 
 
 # ─── AI Entity Matching ───

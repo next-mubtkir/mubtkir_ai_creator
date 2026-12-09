@@ -38,6 +38,7 @@
   "mapping_section",
   "mapping_name",
   "column_mapping",
+  "default_values",
   "entity_resolutions",
   "progress_section",
   "total_rows",
@@ -265,6 +266,13 @@
    "fieldname": "column_mapping",
    "fieldtype": "Code",
    "label": "Column Mapping (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "default_values",
+   "fieldtype": "Code",
+   "hidden": 1,
+   "label": "Default Values (JSON)",
    "options": "JSON"
   },
   {

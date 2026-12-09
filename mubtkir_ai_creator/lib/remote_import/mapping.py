@@ -138,15 +138,27 @@ def get_unmapped_required(client_site, doctype, current_mapping):
     meta = get_doctype_meta(client_site, doctype)
     mapped_fields = set(v for v in current_mapping.values() if v)
 
+    def _is_conditional_relevant(field_info):
+        cond = (field_info.get("mandatory_depends_on") or "").strip()
+        if not cond:
+            return False
+        # Skip conditional fields whose controlling flag (e.g. is_fixed_asset, has_expiry_date) is not mapped
+        flags = re.findall(r"doc\.([a-zA-Z0-9_]+)", cond)
+        if flags and not any(fl in mapped_fields for fl in flags):
+            return False
+        return True
+
     unmapped = []
     for f in meta["fields"]:
         is_required = f.get("reqd")
-        is_conditional = f.get("mandatory_depends_on")
+        is_conditional = _is_conditional_relevant(f)
         if (is_required or is_conditional) and f["fieldname"] not in mapped_fields and f["fieldname"] != "name":
             unmapped.append({
                 "fieldname": f["fieldname"],
                 "label": f.get("label", f["fieldname"]),
                 "fieldtype": f["fieldtype"],
+                "options": f.get("options") or "",
+                "default": f.get("default") or "",
                 "conditional": bool(is_conditional and not is_required),
             })
 

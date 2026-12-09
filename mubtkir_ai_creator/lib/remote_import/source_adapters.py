@@ -12,22 +12,28 @@ SOURCE_PRESETS = {
     "Daftra": {
         "Item": {
             "product_code": "item_code",
+            "productcode": "item_code",
             "code": "item_code",
             "sku": "item_code",
             "رقم الصنف": "item_code",
             "كود المنتج": "item_code",
             "name": "item_name",
             "product_name": "item_name",
+            "productname": "item_name",
             "اسم المنتج": "item_name",
             "اسم الصنف": "item_name",
             "description": "description",
             "الوصف": "description",
             "unit_price": "standard_rate",
+            "unitprice": "standard_rate",
             "selling_price": "standard_rate",
             "سعر البيع": "standard_rate",
             "buy_price": "valuation_rate",
+            "buyprice": "valuation_rate",
             "purchase_price": "valuation_rate",
             "سعر الشراء": "valuation_rate",
+            "trackstock": "is_stock_item",
+            "track_stock": "is_stock_item",
             "barcode": "barcodes.barcode",
             "الباركود": "barcodes.barcode",
             "category": "item_group",
@@ -448,6 +454,7 @@ def group_rows_into_documents(
     doctype_autoname: str = "",
     remote_doctype: str = "",
     entity_resolutions: dict | None = None,
+    default_values: dict | None = None,
 ) -> list[tuple[int, dict]]:
     """Build grouped documents from flat rows (merging multi-line invoices, journals, vouchers).
 
@@ -526,6 +533,12 @@ def group_rows_into_documents(
 
         if not parent_data and not child_data:
             continue
+
+        # Apply user-provided default values for missing/empty required fields
+        if default_values:
+            for dfn, dval in default_values.items():
+                if dval not in (None, "") and not parent_data.get(dfn):
+                    parent_data[dfn] = dval
 
         parsed_rows.append((excel_row, parent_data, child_data))
 

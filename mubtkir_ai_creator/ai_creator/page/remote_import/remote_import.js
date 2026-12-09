@@ -31,6 +31,7 @@ class RemoteImportPage {
         this.file_data = null;
         this.meta = null;
         this.mapping = {};
+        this.default_values = {};
         this.entity_resolutions = {};
         this.multi_stages = {};
         this.multi_stage_list = [];
@@ -490,6 +491,7 @@ class RemoteImportPage {
         this.child_file_url = st.child_file || "";
         this.file_data = st.file_data;
         this.mapping = st.mapping || {};
+        this.default_values = st.default_values || {};
         if (!st.meta) {
             const meta_resp = await frappe.call({
                 method: "mubtkir_ai_creator.api.importer.get_doctype_meta",
@@ -573,6 +575,7 @@ class RemoteImportPage {
                     <tbody>${mapping_rows}</tbody>
                 </table>
                 <div id="ri-unmapped-warning" style="margin-top:12px"></div>
+                <div id="ri-default-values-wrap" style="margin-top:12px"></div>
             </div>
             <div class="ri-actions">
                 <button class="btn btn-default btn-sm" id="ri-btn-prev-3">← ${__("Back")}</button>
@@ -612,26 +615,104 @@ class RemoteImportPage {
         frappe.call({
             method: "mubtkir_ai_creator.api.importer.get_unmapped_required",
             args: { client_site: this.client_site, doctype: this.remote_doctype, current_mapping: JSON.stringify(this.mapping) },
-            callback: (r) => {
+            callback: async (r) => {
                 const unmapped = r.message || [];
                 const w = container.find("#ri-unmapped-warning");
+                const dv_wrap = container.find("#ri-default-values-wrap");
                 const hard_required = unmapped.filter(f => !f.conditional);
                 const conditional = unmapped.filter(f => f.conditional);
-                this._has_unmapped_required = hard_required.length > 0;
-                container.find("#ri-btn-next-3").prop("disabled", this._has_unmapped_required);
-                let html = "";
-                if (hard_required.length) {
-                    const fields = hard_required.map(f => f.label || f.fieldname).join(", ");
-                    html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px">⚠ ${__("Unmapped required fields: {0}", [fields])}</div>`;
+
+                const refresh_next_state = () => {
+                    const still_missing = hard_required.filter(f => !this.default_values[f.fieldname]);
+                    this._has_unmapped_required = still_missing.length > 0;
+                    container.find("#ri-btn-next-3").prop("disabled", this._has_unmapped_required);
+
+                    let html = "";
+                    if (still_missing.length) {
+                        const fields = still_missing.map(f => f.label || f.fieldname).join(", ");
+                        html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px">⚠ ${__("Unmapped required fields (map a column or pick a default below): {0}", [fields])}</div>`;
+                    } else if (hard_required.length) {
+                        html += `<div class="text-success" style="font-size:13px;margin-bottom:6px">✓ ${__("All missing required fields have default values")}</div>`;
+                    }
+                    if (conditional.length) {
+                        const cfields = conditional.map(f => f.label || f.fieldname).join(", ");
+                        html += `<div class="text-warning" style="font-size:13px">⚠ ${__("Conditionally required fields (may cause errors): {0}", [cfields])}</div>`;
+                    }
+                    if (!hard_required.length && !conditional.length) {
+                        html = `<div class="text-success" style="font-size:13px">✓ ${__("All required fields are mapped")}</div>`;
+                    }
+                    w.html(html);
+                };
+
+                refresh_next_state();
+
+                if (!hard_required.length) {
+                    dv_wrap.html("");
+                    return;
                 }
-                if (conditional.length) {
-                    const cfields = conditional.map(f => f.label || f.fieldname).join(", ");
-                    html += `<div class="text-warning" style="font-size:13px">⚠ ${__("Conditionally required fields (may cause errors): {0}", [cfields])}</div>`;
-                }
-                if (!hard_required.length && !conditional.length) {
-                    html = `<div class="text-success" style="font-size:13px">✓ ${__("All required fields are mapped")}</div>`;
-                }
-                w.html(html);
+
+                // Build Default Values table for required fields missing from the file
+                const rows_html = hard_required.map(f => {
+                    const cur_val = this.default_values[f.fieldname] || f.default || "";
+                    if (cur_val && !this.default_values[f.fieldname]) {
+                        this.default_values[f.fieldname] = cur_val;
+                    }
+                    const input_html = f.fieldtype === "Link" && f.options
+                        ? `<select class="form-control input-xs ri-dv-input" data-fn="${frappe.utils.escape_html(f.fieldname)}" data-link-dt="${frappe.utils.escape_html(f.options)}">
+                                <option value="">— ${__("Loading {0}...", [f.options])} —</option>
+                           </select>`
+                        : `<input type="text" class="form-control input-xs ri-dv-input" data-fn="${frappe.utils.escape_html(f.fieldname)}" value="${frappe.utils.escape_html(cur_val)}" placeholder="${__("Enter default value")}">`;
+                    return `<tr>
+                        <td style="padding:8px;font-weight:600">${frappe.utils.escape_html(f.label || f.fieldname)} <span class="text-muted" style="font-size:11px">(${frappe.utils.escape_html(f.options || f.fieldtype)})</span></td>
+                        <td style="padding:8px">${input_html}</td>
+                    </tr>`;
+                }).join("");
+
+                dv_wrap.html(`
+                    <div style="border:1px solid var(--border-color);border-radius:var(--border-radius);padding:10px 12px;background:var(--bg-light-gray)">
+                        <div style="font-weight:600;font-size:13px;margin-bottom:6px">${__("Default Values for Missing Required Fields")}</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">${__("Select a default value to apply automatically when a field is not in the file.")}</div>
+                        <table style="width:100%;font-size:13px;border-collapse:collapse;background:var(--card-bg)">
+                            <thead><tr style="border-bottom:1px solid var(--border-color)">
+                                <th style="padding:8px;width:45%">${__("Required Field")}</th>
+                                <th style="padding:8px;width:55%">${__("Default Value")}</th>
+                            </tr></thead>
+                            <tbody>${rows_html}</tbody>
+                        </table>
+                    </div>
+                `);
+
+                // Load Link options from remote client site
+                dv_wrap.find("select.ri-dv-input").each((_, sel) => {
+                    const $sel = $(sel);
+                    const fn = $sel.data("fn");
+                    const link_dt = $sel.data("link-dt");
+                    frappe.call({
+                        method: "mubtkir_ai_creator.api.importer.get_field_options",
+                        args: { client_site: this.client_site, doctype: link_dt },
+                        callback: (r2) => {
+                            const opts = r2.message || [];
+                            const cur = this.default_values[fn] || "";
+                            const html_opts = [`<option value="">— ${__("Select {0}", [link_dt])} —</option>`].concat(
+                                opts.map(v => `<option value="${frappe.utils.escape_html(v)}" ${v === cur ? "selected" : ""}>${frappe.utils.escape_html(v)}</option>`)
+                            ).join("");
+                            $sel.html(html_opts);
+                            refresh_next_state();
+                        },
+                    });
+                });
+
+                dv_wrap.find(".ri-dv-input").on("change input", (e) => {
+                    const $el = $(e.currentTarget);
+                    const fn = $el.data("fn");
+                    this.default_values[fn] = ($el.val() || "").trim();
+                    if (this.import_mode === "Multi-Stage Migration" && this.multi_stage_list[this.active_stage_idx]) {
+                        this.multi_stage_list[this.active_stage_idx].default_values = this.default_values;
+                    }
+                    refresh_next_state();
+                });
+
+                refresh_next_state();
             },
         });
     }
@@ -763,6 +844,7 @@ class RemoteImportPage {
                 doctype: this.remote_doctype,
                 child_file_url: this.child_file_url || "",
                 entity_resolutions: JSON.stringify(this.entity_resolutions || {}),
+                default_values: JSON.stringify(this.default_values || {}),
             },
             callback: (r) => {
                 const v = r.message || {};
@@ -940,6 +1022,7 @@ class RemoteImportPage {
             source_file_name: is_gsheet ? this.file_name : (this.file_url ? this.file_url.split("/").pop() : ""),
             google_sheet_url: is_gsheet ? this.google_sheet_url : "",
             column_mapping: JSON.stringify(this.mapping),
+            default_values: JSON.stringify(this.default_values || {}),
             entity_resolutions: JSON.stringify(this.entity_resolutions || {}),
             batch_size,
             total_rows: this.file_data.total_rows,

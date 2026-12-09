@@ -89,7 +89,7 @@ def _fetch_remote_entities(client_site, target_doctype):
         target_doctype,
         fields=cfg["fields"],
         filters=filters,
-        limit_page_length=2000,
+        limit=2000,
     )
     records = resp.get("data") or []
     out = []

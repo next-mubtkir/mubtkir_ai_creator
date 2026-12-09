@@ -6,6 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "client_site",
+  "source_system",
   "remote_doctype",
   "import_type",
   "column_break_main",
@@ -17,6 +18,7 @@
   "finished_on",
   "source_section",
   "source_file",
+  "child_source_file",
   "source_file_name",
   "google_sheet_url",
   "options_section",
@@ -36,6 +38,7 @@
   "mapping_section",
   "mapping_name",
   "column_mapping",
+  "entity_resolutions",
   "progress_section",
   "total_rows",
   "imported_rows",
@@ -61,6 +64,15 @@
    "label": "Client Site",
    "options": "AI Client Site",
    "reqd": 1
+  },
+  {
+   "default": "General / ERPNext",
+   "fieldname": "source_system",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Source System",
+   "options": "General / ERPNext\nDaftra\nQoyod\nOdoo"
   },
   {
    "fieldname": "remote_doctype",
@@ -136,6 +148,11 @@
    "fieldname": "source_file",
    "fieldtype": "Attach",
    "label": "Upload File (Excel/CSV)"
+  },
+  {
+   "fieldname": "child_source_file",
+   "fieldtype": "Attach",
+   "label": "Child / Items File (Optional)"
   },
   {
    "fieldname": "source_file_name",
@@ -248,6 +265,13 @@
    "fieldname": "column_mapping",
    "fieldtype": "Code",
    "label": "Column Mapping (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "entity_resolutions",
+   "fieldtype": "Code",
+   "hidden": 1,
+   "label": "Entity Resolutions (JSON)",
    "options": "JSON"
   },
   {

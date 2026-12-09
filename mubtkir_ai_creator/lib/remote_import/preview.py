@@ -143,9 +143,13 @@ def _parse_csv(content, file_name):
     }
 
 
-def preview_data(file_url, limit=20):
-    """Parse file and return a preview (first N rows)."""
+def preview_data(file_url, limit=20, child_file_url=None):
+    """Parse file (and optional child file) and return a preview (first N rows)."""
     result = parse_file(file_url=file_url)
+    if child_file_url:
+        from mubtkir_ai_creator.lib.remote_import.source_adapters import merge_parent_child_files
+        child_result = parse_file(file_url=child_file_url)
+        result = merge_parent_child_files(result, child_result)
     return {
         "headers": result["headers"],
         "rows": result["rows"][:limit],
@@ -156,19 +160,39 @@ def preview_data(file_url, limit=20):
     }
 
 
-def validate_data(file_url, mapping, client_site, doctype):
+def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None):
     """Validate mapped data against remote DocType constraints.
 
     Returns a list of warnings/errors per row.
     """
     from mubtkir_ai_creator.lib.remote_import.metadata import get_doctype_meta
+    from mubtkir_ai_creator.lib.remote_import.source_adapters import (
+        group_rows_into_documents,
+        merge_parent_child_files,
+    )
 
     # Parse file or Google Sheet
     if file_url and "docs.google.com/spreadsheets" in file_url:
         result = parse_google_sheet(file_url)
     else:
         result = parse_file(file_url=file_url)
-    meta = get_doctype_meta(client_site, doctype)
+
+    if child_file_url:
+        child_result = parse_file(file_url=child_file_url)
+        result = merge_parent_child_files(result, child_result)
+
+    try:
+        meta = get_doctype_meta(client_site, doctype)
+    except Exception as e:
+        if doctype == "Vouchers Entry":
+            return {
+                "total_rows": result["total_rows"],
+                "warnings_count": 1,
+                "warnings": [{"row": 0, "warnings": [
+                    "تطبيق Voucher Management (DocType: Vouchers Entry) غير مثبّت على موقع العميل المستهدف"
+                ]}],
+            }
+        raise e
 
     # Build field lookup
     field_lookup = {}
@@ -177,6 +201,8 @@ def validate_data(file_url, mapping, client_site, doctype):
 
     if isinstance(mapping, str):
         mapping = json.loads(mapping)
+    if isinstance(entity_resolutions, str) and entity_resolutions:
+        entity_resolutions = json.loads(entity_resolutions)
 
     warnings = []
 
@@ -217,6 +243,33 @@ def validate_data(file_url, mapping, client_site, doctype):
 
         if row_warnings:
             warnings.append({"row": row_idx, "warnings": row_warnings})
+
+    # Document-level pre-flight checks for grouped accounting DocTypes
+    if doctype in ("Journal Entry", "Vouchers Entry"):
+        grouped_docs = group_rows_into_documents(
+            result["headers"],
+            result["rows"],
+            mapping,
+            ignore_empty_values=True,
+            remote_doctype=doctype,
+            entity_resolutions=entity_resolutions,
+        )
+        for erow, doc_dict in grouped_docs:
+            doc_warns = []
+            if doctype == "Journal Entry":
+                accounts = doc_dict.get("accounts") or []
+                total_debit = sum(float(str(a.get("debit_in_account_currency") or 0).replace(",", "")) for a in accounts)
+                total_credit = sum(float(str(a.get("credit_in_account_currency") or 0).replace(",", "")) for a in accounts)
+                if abs(total_debit - total_credit) > 0.01:
+                    doc_warns.append(f"القيد غير متوازن: المدين ({total_debit:.2f}) ≠ الدائن ({total_credit:.2f})")
+            elif doctype == "Vouchers Entry":
+                ptype = doc_dict.get("payment_type")
+                if ptype and ptype not in ("Receive", "Pay", "Internal Transfer"):
+                    doc_warns.append(f"نوع السند '{ptype}' غير مدعوم (المتاح: Receive, Pay, Internal Transfer)")
+                if ptype in ("Receive", "Pay") and not (doc_dict.get("references") or []):
+                    doc_warns.append("سند القبض/الصرف لا يحتوي على أسطر حسابات (references)")
+            if doc_warns:
+                warnings.append({"row": erow, "warnings": doc_warns})
 
     return {
         "total_rows": result["total_rows"],

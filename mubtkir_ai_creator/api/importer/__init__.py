@@ -92,12 +92,12 @@ def preview_google_sheet(url, limit=20):
 # ─── Mapping ───
 
 @frappe.whitelist()
-def auto_map(client_site, doctype, file_columns):
+def auto_map(client_site, doctype, file_columns, source_system="General / ERPNext"):
     _check_permission()
     from mubtkir_ai_creator.lib.remote_import.mapping import auto_map as _auto
     if isinstance(file_columns, str):
         file_columns = json.loads(file_columns)
-    return _auto(client_site, doctype, file_columns)
+    return _auto(client_site, doctype, file_columns, source_system=source_system)
 
 
 @frappe.whitelist()
@@ -135,17 +135,69 @@ def get_unmapped_required(client_site, doctype, current_mapping):
 # ─── Preview ───
 
 @frappe.whitelist()
-def preview_file(file_url, limit=20):
+def preview_file(file_url, limit=20, child_file_url=None):
     _check_permission()
     from mubtkir_ai_creator.lib.remote_import.preview import preview_data
-    return preview_data(file_url, int(limit))
+    return preview_data(file_url, int(limit), child_file_url=child_file_url)
 
 
 @frappe.whitelist()
-def validate_data(file_url, mapping, client_site, doctype):
+def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, entity_resolutions=None):
     _check_permission()
     from mubtkir_ai_creator.lib.remote_import.preview import validate_data as _validate
-    return _validate(file_url, mapping, client_site, doctype)
+    return _validate(
+        file_url,
+        mapping,
+        client_site,
+        doctype,
+        child_file_url=child_file_url,
+        entity_resolutions=entity_resolutions,
+    )
+
+
+# ─── AI Entity Matching ───
+
+@frappe.whitelist()
+def match_file_entities(
+    client_site,
+    file_url,
+    mapping,
+    target_doctype,
+    source_system="Daftra",
+    child_file_url=None,
+    google_sheet_url=None,
+    use_ai=1,
+):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.entity_matcher import (
+        extract_source_entities,
+        match_entities,
+    )
+
+    source_values = extract_source_entities(
+        file_url=file_url,
+        mapping=mapping,
+        target_doctype=target_doctype,
+        child_file_url=child_file_url,
+        google_sheet_url=google_sheet_url,
+    )
+    if not source_values:
+        return {"target_doctype": target_doctype, "remote_options": [], "matches": []}
+
+    return match_entities(
+        client_site=client_site,
+        target_doctype=target_doctype,
+        source_values=source_values,
+        source_system=source_system,
+        use_ai=bool(int(use_ai)),
+    )
+
+
+@frappe.whitelist()
+def save_entity_aliases(client_site, source_system, target_doctype, resolutions):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.entity_matcher import save_entity_aliases as _save
+    return _save(client_site, source_system, target_doctype, resolutions)
 
 
 # ─── Import Execution ───

@@ -21,12 +21,16 @@ class RemoteImportPage {
             { key: "import", label: __("Import") },
         ];
         this.client_site = null;
+        this.source_system = "General / ERPNext";
         this.remote_doctype = null;
         this.connection_info = null;
         this.file_url = null;
+        this.child_file_url = null;
+        this.child_file_name = null;
         this.file_data = null;
         this.meta = null;
         this.mapping = {};
+        this.entity_resolutions = {};
         this.import_doc = null;
         this.setup_actions();
         this.render();
@@ -72,14 +76,30 @@ class RemoteImportPage {
 
     // ─── Step 1: Connect ───
     render_connect_step(container) {
+        const quick_doctypes = [
+            "Item", "Customer", "Supplier",
+            "Sales Invoice", "Purchase Invoice",
+            "Journal Entry", "Vouchers Entry"
+        ];
+        const chips_html = quick_doctypes.map(dt =>
+            `<button type="button" class="btn btn-xs btn-default ri-dt-chip" data-dt="${dt}" style="margin:2px">${dt}</button>`
+        ).join("");
+
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">${__("Select Client & DocType")}</div>
+                <div class="ri-panel-title">${__("Select Client, Source System & DocType")}</div>
                 <div class="ri-form-row">
                     <div id="ri-client-field"></div>
-                    <div id="ri-doctype-field"></div>
+                    <div id="ri-source-system-field"></div>
                 </div>
-                <div id="ri-import-type-field" style="max-width:50%"></div>
+                <div class="ri-form-row">
+                    <div id="ri-doctype-field"></div>
+                    <div id="ri-import-type-field"></div>
+                </div>
+                <div style="margin-top:8px">
+                    <span style="font-size:12px;color:var(--text-muted);margin-inline-end:6px">${__("Quick Select")}:</span>
+                    ${chips_html}
+                </div>
                 <div id="ri-connection-result"></div>
             </div>
             <div class="ri-actions">
@@ -95,12 +115,31 @@ class RemoteImportPage {
         });
         if (this.client_site) this.client_control.set_value(this.client_site);
 
+        this.source_system_control = frappe.ui.form.make_control({
+            parent: container.find("#ri-source-system-field"),
+            df: {
+                fieldname: "source_system",
+                fieldtype: "Select",
+                label: __("Source System"),
+                options: "General / ERPNext\nDaftra\nQoyod\nOdoo",
+                default: this.source_system || "General / ERPNext",
+                description: __("How the exported files are structured"),
+            },
+            render_input: true,
+        });
+        this.source_system_control.set_value(this.source_system || "General / ERPNext");
+
         this.doctype_control = frappe.ui.form.make_control({
             parent: container.find("#ri-doctype-field"),
             df: { fieldname: "remote_doctype", fieldtype: "Data", label: __("Remote DocType"), reqd: 1, description: __("Type to search available DocTypes") },
             render_input: true,
         });
         if (this.remote_doctype) this.doctype_control.set_value(this.remote_doctype);
+
+        container.find(".ri-dt-chip").on("click", (e) => {
+            const dt = $(e.currentTarget).data("dt");
+            this.doctype_control.set_value(dt);
+        });
 
         // Autocomplete — trigger on 1 char, preload on focus
         const _loadDT = (term) => {
@@ -135,6 +174,7 @@ class RemoteImportPage {
         container.find("#ri-btn-test").on("click", () => this.test_connection(container));
         container.find("#ri-btn-next-1").on("click", () => {
             this.client_site = this.client_control.get_value();
+            this.source_system = this.source_system_control.get_value() || "General / ERPNext";
             this.remote_doctype = this.doctype_control.get_value();
             this.import_type = this.import_type_control.get_value();
             if (!this.client_site || !this.remote_doctype) { frappe.msgprint(__("Please select a client and DocType")); return; }
@@ -171,13 +211,23 @@ class RemoteImportPage {
 
     // ─── Step 2: Upload ───
     render_upload_step(container) {
+        const show_child = this.source_system === "Daftra" ||
+            ["Sales Invoice", "Purchase Invoice", "Customer", "Supplier", "Vouchers Entry", "Journal Entry"].includes(this.remote_doctype);
+
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">${__("Upload Data File")}</div>
+                <div class="ri-panel-title">${__("Upload Data File")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(this.source_system || "General / ERPNext")}</span></div>
                 <div id="ri-file-upload-area">
                     <div class="ri-upload-zone" id="ri-drop-zone" style="cursor:pointer">
                         <div style="font-size:36px;margin-bottom:8px">📁</div>
                         <div style="font-weight:600">${__("Click to select an Excel or CSV file")}</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">.xlsx, .xls, .csv</div>
+                    </div>
+                </div>
+                <div id="ri-child-upload-section" style="margin-top:16px;${show_child ? "" : "display:none"}">
+                    <div class="ri-panel-title" style="font-size:13px">${__("Child / Items File (Optional — e.g. Daftra Invoice Items or Contacts)")}</div>
+                    <div class="ri-upload-zone" id="ri-child-drop-zone" style="cursor:pointer;padding:16px">
+                        <div style="font-weight:600">${this.child_file_name ? "✅ " + frappe.utils.escape_html(this.child_file_name) : __("Click to attach Child / Items file (Optional)")}</div>
                         <div style="font-size:12px;color:var(--text-muted);margin-top:4px">.xlsx, .xls, .csv</div>
                     </div>
                 </div>
@@ -195,9 +245,23 @@ class RemoteImportPage {
             </div>
             <div class="ri-actions">
                 <button class="btn btn-default btn-sm" id="ri-btn-prev-2">← ${__("Back")}</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-next-2" disabled>${__("Next")} →</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-2" ${this.file_url ? "" : "disabled"}>${__("Next")} →</button>
             </div>
         `);
+
+        container.find("#ri-child-drop-zone").on("click", () => {
+            new frappe.ui.FileUploader({
+                restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
+                on_success: (file_doc) => {
+                    this.child_file_url = file_doc.file_url;
+                    this.child_file_name = file_doc.file_name;
+                    container.find("#ri-child-drop-zone").addClass("has-file").html(`
+                        <div style="font-weight:600">✅ ${frappe.utils.escape_html(file_doc.file_name)}</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${__("Click to change child file")}</div>
+                    `);
+                },
+            });
+        });
 
         container.find("#ri-drop-zone").on("click", () => {
             new frappe.ui.FileUploader({
@@ -256,12 +320,22 @@ class RemoteImportPage {
     async load_metadata_and_preview() {
         const meta_resp = await frappe.call({ method: "mubtkir_ai_creator.api.importer.get_doctype_meta", args: { client_site: this.client_site, doctype: this.remote_doctype } });
         this.meta = meta_resp.message;
-        // For Google Sheets, file_data is already loaded in the upload step
         if (this.file_url !== "__google_sheet__") {
-            const preview_resp = await frappe.call({ method: "mubtkir_ai_creator.api.importer.preview_file", args: { file_url: this.file_url, limit: 5 } });
+            const preview_resp = await frappe.call({
+                method: "mubtkir_ai_creator.api.importer.preview_file",
+                args: { file_url: this.file_url, limit: 5, child_file_url: this.child_file_url || "" },
+            });
             this.file_data = preview_resp.message;
         }
-        const map_resp = await frappe.call({ method: "mubtkir_ai_creator.api.importer.auto_map", args: { client_site: this.client_site, doctype: this.remote_doctype, file_columns: JSON.stringify(this.file_data.headers) } });
+        const map_resp = await frappe.call({
+            method: "mubtkir_ai_creator.api.importer.auto_map",
+            args: {
+                client_site: this.client_site,
+                doctype: this.remote_doctype,
+                file_columns: JSON.stringify(this.file_data.headers),
+                source_system: this.source_system || "General / ERPNext",
+            },
+        });
         this.mapping = map_resp.message || {};
     }
 
@@ -420,6 +494,24 @@ class RemoteImportPage {
                 <div class="ri-preview-wrapper"><table class="ri-preview-table"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
             </div>
             <div id="ri-validation-panel"></div>
+            <div class="ri-panel" id="ri-ai-matching-panel">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+                    <div class="ri-panel-title" style="margin:0">${__("AI Entity Matching & Manual Resolution")}</div>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <select id="ri-match-entity-type" class="form-control input-xs" style="width:140px">
+                            <option value="Item">${__("Items")}</option>
+                            <option value="Account">${__("Accounts")}</option>
+                            <option value="Customer">${__("Customers")}</option>
+                            <option value="Supplier">${__("Suppliers")}</option>
+                        </select>
+                        <button class="btn btn-xs btn-primary" id="ri-btn-run-ai-match">✨ ${__("Match with AI")}</button>
+                    </div>
+                </div>
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">
+                    ${__("Match items/accounts whose names or codes changed between the source system and ERPNext, then review or edit them below.")}
+                </div>
+                <div id="ri-ai-match-table-wrap"></div>
+            </div>
             <div class="ri-panel">
                 <div class="ri-panel-title">${__("Import Options")}</div>
                 <div id="ri-import-options"></div>
@@ -432,6 +524,16 @@ class RemoteImportPage {
         this.render_import_options(container.find("#ri-import-options"));
         container.find("#ri-btn-prev-4").on("click", () => this.prev_step());
         container.find("#ri-btn-start-import").on("click", () => this.create_and_start_import());
+        container.find("#ri-btn-run-ai-match").on("click", () => this.run_ai_entity_matching(container));
+
+        // Pre-select default entity type based on DocType
+        if (["Journal Entry", "Vouchers Entry"].includes(this.remote_doctype)) {
+            container.find("#ri-match-entity-type").val("Account");
+        } else if (this.remote_doctype === "Customer") {
+            container.find("#ri-match-entity-type").val("Customer");
+        } else if (this.remote_doctype === "Supplier") {
+            container.find("#ri-match-entity-type").val("Supplier");
+        }
 
         // Run pre-import validation
         const vp = container.find("#ri-validation-panel");
@@ -444,6 +546,8 @@ class RemoteImportPage {
                 mapping: JSON.stringify(this.mapping),
                 client_site: this.client_site,
                 doctype: this.remote_doctype,
+                child_file_url: this.child_file_url || "",
+                entity_resolutions: JSON.stringify(this.entity_resolutions || {}),
             },
             callback: (r) => {
                 const v = r.message || {};
@@ -494,16 +598,114 @@ class RemoteImportPage {
         container.find("input[type=checkbox]").on("change", e => { this.import_options[$(e.target).data("key")] = e.target.checked; });
     }
 
+    async run_ai_entity_matching(container) {
+        const entity_type = container.find("#ri-match-entity-type").val();
+        const wrap = container.find("#ri-ai-match-table-wrap");
+        wrap.html(`<div class="text-muted" style="padding:10px">${__("Running AI matching against remote {0}...", [entity_type])}</div>`);
+        const is_gsheet = this.file_url === "__google_sheet__";
+        frappe.call({
+            method: "mubtkir_ai_creator.api.importer.match_file_entities",
+            args: {
+                client_site: this.client_site,
+                file_url: is_gsheet ? "" : this.file_url,
+                mapping: JSON.stringify(this.mapping),
+                target_doctype: entity_type,
+                source_system: this.source_system || "Daftra",
+                child_file_url: this.child_file_url || "",
+                google_sheet_url: is_gsheet ? this.google_sheet_url : "",
+                use_ai: 1,
+            },
+            callback: (r) => {
+                const res = r.message || {};
+                const matches = res.matches || [];
+                const options = res.remote_options || [];
+                if (!matches.length) {
+                    wrap.html(`<div class="text-muted" style="padding:8px">${__("No {0} values found in mapped columns.", [entity_type])}</div>`);
+                    return;
+                }
+                const rows_html = matches.map((m, idx) => {
+                    const opts_html = [`<option value="">— ${__("Select")} —</option>`].concat(
+                        options.map(o => `<option value="${frappe.utils.escape_html(o.value)}" ${o.value === m.target ? "selected" : ""}>${frappe.utils.escape_html(o.display)}</option>`)
+                    ).join("");
+                    const badge_cls = m.confidence >= 85 ? "green" : (m.confidence >= 55 ? "orange" : "red");
+                    return `<tr data-idx="${idx}" data-source="${frappe.utils.escape_html(m.source)}">
+                        <td style="padding:6px 8px;font-weight:600">${frappe.utils.escape_html(m.source)}</td>
+                        <td style="padding:6px 8px"><span class="indicator-pill ${badge_cls}">${m.confidence}% (${frappe.utils.escape_html(m.method)})</span><div style="font-size:11px;color:var(--text-muted)">${frappe.utils.escape_html(m.reason || "")}</div></td>
+                        <td style="padding:6px 8px"><select class="form-control input-xs ri-match-target">${opts_html}</select></td>
+                        <td style="padding:6px 8px">
+                            <select class="form-control input-xs ri-match-action">
+                                <option value="map" ${m.action === "map" ? "selected" : ""}>${__("Map")}</option>
+                                <option value="skip" ${m.action !== "map" ? "selected" : ""}>${__("Keep Original / Skip")}</option>
+                            </select>
+                        </td>
+                    </tr>`;
+                }).join("");
+
+                wrap.html(`
+                    <div style="max-height:320px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--border-radius)">
+                        <table style="width:100%;font-size:12px;border-collapse:collapse">
+                            <thead><tr style="background:var(--bg-light-gray)">
+                                <th style="padding:8px">${__("Source Value")}</th>
+                                <th style="padding:8px">${__("AI Confidence")}</th>
+                                <th style="padding:8px">${__("Target in ERPNext (Editable)")}</th>
+                                <th style="padding:8px">${__("Action")}</th>
+                            </tr></thead>
+                            <tbody>${rows_html}</tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top:8px;display:flex;justify-content:flex-end;gap:8px">
+                        <button class="btn btn-xs btn-success" id="ri-btn-save-matches">✓ ${__("Save & Apply Mappings")}</button>
+                    </div>
+                `);
+
+                wrap.find("#ri-btn-save-matches").on("click", () => {
+                    const list = [];
+                    const map_obj = {};
+                    wrap.find("tbody tr").each((_, tr) => {
+                        const $tr = $(tr);
+                        const source = $tr.data("source");
+                        const target = $tr.find(".ri-match-target").val();
+                        const action = $tr.find(".ri-match-action").val();
+                        list.push({ source, target, action, confidence: 100 });
+                        if (action === "map" && target) {
+                            map_obj[source] = { action: "map", target };
+                        }
+                    });
+                    this.entity_resolutions[entity_type] = map_obj;
+                    frappe.call({
+                        method: "mubtkir_ai_creator.api.importer.save_entity_aliases",
+                        args: {
+                            client_site: this.client_site,
+                            source_system: this.source_system || "Daftra",
+                            target_doctype: entity_type,
+                            resolutions: JSON.stringify(list),
+                        },
+                        callback: (r2) => {
+                            frappe.show_alert({ message: __("Saved & applied {0} mappings", [(r2.message || {}).saved || 0]), indicator: "green" });
+                        },
+                    });
+                });
+            },
+        });
+    }
+
     async create_and_start_import() {
         const batch_size = parseInt($("#ri-batch-size").val()) || 200;
         const is_gsheet = this.file_url === "__google_sheet__";
         const doc_data = {
-            doctype: "AI Remote Import", client_site: this.client_site, remote_doctype: this.remote_doctype,
+            doctype: "AI Remote Import",
+            client_site: this.client_site,
+            source_system: this.source_system || "General / ERPNext",
+            remote_doctype: this.remote_doctype,
             import_type: this.import_type || "Insert",
             source_file: is_gsheet ? "" : this.file_url,
+            child_source_file: this.child_file_url || "",
             source_file_name: is_gsheet ? this.file_name : (this.file_url ? this.file_url.split("/").pop() : ""),
             google_sheet_url: is_gsheet ? this.google_sheet_url : "",
-            column_mapping: JSON.stringify(this.mapping), batch_size, total_rows: this.file_data.total_rows,
+            column_mapping: JSON.stringify(this.mapping),
+            entity_resolutions: JSON.stringify(this.entity_resolutions || {}),
+            batch_size,
+            total_rows: this.file_data.total_rows,
             ...this.import_options,
         };
         try {

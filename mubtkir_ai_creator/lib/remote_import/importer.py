@@ -8,6 +8,10 @@ from frappe.utils import now_datetime
 
 from mubtkir_ai_creator.lib.client import FrappeSiteClient
 from mubtkir_ai_creator.lib.remote_import.preview import parse_file
+from mubtkir_ai_creator.lib.remote_import.source_adapters import (
+    group_rows_into_documents,
+    merge_parent_child_files,
+)
 
 
 def _decode_error(error_str):
@@ -60,8 +64,20 @@ def run_import(import_name, start_row=0):
         file_data = parse_google_sheet(doc.google_sheet_url)
     else:
         file_data = parse_file(file_url=doc.source_file)
+
+    if getattr(doc, "child_source_file", None):
+        child_data = parse_file(file_url=doc.child_source_file)
+        file_data = merge_parent_child_files(file_data, child_data)
+
     headers = file_data["headers"]
     rows = file_data["rows"]
+
+    entity_resolutions = {}
+    if getattr(doc, "entity_resolutions", None):
+        try:
+            entity_resolutions = json.loads(doc.entity_resolutions)
+        except Exception:
+            entity_resolutions = {}
 
     # Validate row count against settings
     if max_rows and len(rows) > max_rows:
@@ -86,13 +102,24 @@ def run_import(import_name, start_row=0):
     except Exception:
         pass
 
+    # Group multi-line documents (Invoices, Journal Entries, Vouchers Entry) and apply entity resolutions
+    grouped_docs = group_rows_into_documents(
+        headers,
+        rows,
+        mapping,
+        ignore_empty_values=bool(doc.ignore_empty_values),
+        doctype_autoname=doctype_autoname,
+        remote_doctype=doc.remote_doctype,
+        entity_resolutions=entity_resolutions,
+    )
+
     # Update total
-    doc.db_set("total_rows", len(rows))
+    doc.db_set("total_rows", len(grouped_docs))
     doc.start_import()
 
     # Use batch size from settings if not set on the document
     batch_size = doc.batch_size or getattr(settings, "default_batch_size", 0) or 200
-    total_batches = (len(rows) + batch_size - 1) // batch_size
+    total_batches = (len(grouped_docs) + batch_size - 1) // batch_size if grouped_docs else 1
     doc.db_set("total_batches", total_batches)
 
     imported = 0
@@ -114,16 +141,16 @@ def run_import(import_name, start_row=0):
                 "import_complete",
                 {"import_name": import_name, "status": "Cancelled", "imported": imported,
                  "failed": failed, "skipped": skipped,
-                 "total_rows": len(rows), "total_batches": total_batches},
+                 "total_rows": len(grouped_docs), "total_batches": total_batches},
                 user=doc.started_by,
             )
             return {"status": "Cancelled", "imported": imported, "failed": failed, "skipped": skipped}
 
         batch_start = batch_num * batch_size + start_row
-        batch_end = min(batch_start + batch_size, len(rows))
-        batch_rows = rows[batch_start:batch_end]
+        batch_end = min(batch_start + batch_size, len(grouped_docs))
+        batch_docs = grouped_docs[batch_start:batch_end]
 
-        if not batch_rows:
+        if not batch_docs:
             continue
 
         doc.db_set("current_batch", batch_num + 1)
@@ -131,8 +158,7 @@ def run_import(import_name, start_row=0):
         batch_success = 0
         batch_fail = 0
 
-        for row_idx, row in enumerate(batch_rows):
-            actual_row = batch_start + row_idx + 2  # +2 for header row + 0-index
+        for row_idx, (actual_row, row_data) in enumerate(batch_docs):
 
             # Check cancel every 10 rows inside a batch
             if row_idx > 0 and row_idx % 10 == 0:
@@ -147,14 +173,12 @@ def run_import(import_name, start_row=0):
                         "import_complete",
                         {"import_name": import_name, "status": "Cancelled", "imported": imported,
                          "failed": failed, "skipped": skipped,
-                         "total_rows": len(rows), "total_batches": total_batches},
+                         "total_rows": len(grouped_docs), "total_batches": total_batches},
                         user=doc.started_by,
                     )
                     return {"status": "Cancelled", "imported": imported, "failed": failed, "skipped": skipped}
 
             try:
-                row_data = _build_row_data(headers, row, mapping, doc, doctype_autoname)
-
                 if not row_data:
                     skipped += 1
                     continue
@@ -187,7 +211,7 @@ def run_import(import_name, start_row=0):
                 frappe.publish_realtime(
                     "import_progress",
                     {"import_name": import_name, "imported": imported, "failed": failed,
-                     "skipped": skipped, "total": len(rows), "batch": batch_num + 1},
+                     "skipped": skipped, "total": len(grouped_docs), "batch": batch_num + 1},
                     user=doc.started_by,
                 )
 
@@ -218,7 +242,7 @@ def run_import(import_name, start_row=0):
         "import_complete",
         {"import_name": import_name, "status": status, "imported": imported,
          "failed": failed, "skipped": skipped,
-         "total_rows": len(rows), "total_batches": total_batches},
+         "total_rows": len(grouped_docs), "total_batches": total_batches},
         user=doc.started_by,
     )
 

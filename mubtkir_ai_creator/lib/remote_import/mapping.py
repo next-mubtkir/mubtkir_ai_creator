@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 import frappe
 
 from mubtkir_ai_creator.lib.remote_import.metadata import get_doctype_meta
+from mubtkir_ai_creator.lib.remote_import.source_adapters import get_source_preset_mapping
 
 
 def _normalize_arabic(text):
@@ -30,13 +31,19 @@ def _normalize_arabic(text):
     return t
 
 
-def auto_map(client_site, doctype, file_columns):
+def auto_map(client_site, doctype, file_columns, source_system="General / ERPNext"):
     """Auto-map file columns to remote DocType fields.
 
-    Uses: exact match → translated label → normalized Arabic → fuzzy matching.
+    Uses: source preset → exact match → translated label → normalized Arabic → fuzzy matching.
     Returns a dict: {file_column: remote_fieldname or None}
     """
     meta = get_doctype_meta(client_site, doctype)
+    valid_targets = set(f["fieldname"] for f in meta["fields"])
+    for table_fn, table_info in meta.get("child_tables", {}).items():
+        for cf in table_info["fields"]:
+            valid_targets.add(f"{table_fn}.{cf['fieldname']}")
+
+    preset_map = get_source_preset_mapping(source_system, doctype, file_columns)
 
     # Build lookups
     by_name = {}       # fieldname → fieldname
@@ -77,8 +84,12 @@ def auto_map(client_site, doctype, file_columns):
         col_norm = _normalize_arabic(col)
         matched = None
 
+        # 0. Source system preset match (Daftra / Qoyod / Odoo)
+        if col in preset_map and preset_map[col] in valid_targets and preset_map[col] not in used:
+            matched = preset_map[col]
+
         # 1. Exact fieldname match
-        if col_lower in by_name and by_name[col_lower] not in used:
+        if not matched and col_lower in by_name and by_name[col_lower] not in used:
             matched = by_name[col_lower]
 
         # 2. Exact label match

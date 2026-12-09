@@ -200,6 +200,29 @@ def save_entity_aliases(client_site, source_system, target_doctype, resolutions)
     return _save(client_site, source_system, target_doctype, resolutions)
 
 
+# ─── Multi-Stage Migration ───
+
+@frappe.whitelist()
+def preview_multi_stages(client_site, stages, source_system="Daftra"):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.multi_import import preview_and_map_stages
+    return preview_and_map_stages(client_site, stages, source_system=source_system)
+
+
+@frappe.whitelist()
+def validate_multi_stages(client_site, stages, entity_resolutions=None):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.multi_import import validate_multi_stages as _val
+    return _val(client_site, stages, entity_resolutions=entity_resolutions)
+
+
+@frappe.whitelist()
+def start_multi_import(client_site, source_system, import_type, stages, options=None, entity_resolutions=None):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.multi_import import run_multi_import
+    return run_multi_import(client_site, source_system, import_type, stages, options=options, entity_resolutions=entity_resolutions)
+
+
 # ─── Import Execution ───
 
 @frappe.whitelist()

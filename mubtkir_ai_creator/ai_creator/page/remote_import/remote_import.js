@@ -22,6 +22,7 @@ class RemoteImportPage {
         ];
         this.client_site = null;
         this.source_system = "General / ERPNext";
+        this.import_mode = "Single DocType";
         this.remote_doctype = null;
         this.connection_info = null;
         this.file_url = null;
@@ -31,6 +32,10 @@ class RemoteImportPage {
         this.meta = null;
         this.mapping = {};
         this.entity_resolutions = {};
+        this.multi_stages = {};
+        this.multi_stage_list = [];
+        this.active_stage_idx = 0;
+        this.multi_imports = [];
         this.import_doc = null;
         this.setup_actions();
         this.render();
@@ -85,26 +90,37 @@ class RemoteImportPage {
             `<button type="button" class="btn btn-xs btn-default ri-dt-chip" data-dt="${dt}" style="margin:2px">${dt}</button>`
         ).join("");
 
+        const is_connected = this.connection_info?.status === "Connected";
+        const is_multi = this.import_mode === "Multi-Stage Migration";
+
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">${__("Select Client, Source System & DocType")}</div>
+                <div class="ri-panel-title">${__("Select Client, Source System & Import Mode")}</div>
                 <div class="ri-form-row">
                     <div id="ri-client-field"></div>
                     <div id="ri-source-system-field"></div>
                 </div>
                 <div class="ri-form-row">
-                    <div id="ri-doctype-field"></div>
+                    <div id="ri-import-mode-field"></div>
                     <div id="ri-import-type-field"></div>
                 </div>
-                <div style="margin-top:8px">
-                    <span style="font-size:12px;color:var(--text-muted);margin-inline-end:6px">${__("Quick Select")}:</span>
-                    ${chips_html}
+                <div id="ri-single-doctype-wrap" style="${is_multi ? "display:none" : ""}">
+                    <div class="ri-form-row">
+                        <div id="ri-doctype-field"></div>
+                    </div>
+                    <div style="margin-top:8px">
+                        <span style="font-size:12px;color:var(--text-muted);margin-inline-end:6px">${__("Quick Select")}:</span>
+                        ${chips_html}
+                    </div>
+                </div>
+                <div id="ri-multi-mode-hint" style="${is_multi ? "" : "display:none"};margin-top:10px;padding:10px 12px;background:var(--bg-light-gray);border-radius:var(--border-radius);font-size:12px;color:var(--text-muted)">
+                    ✓ ${__("Multi-Stage Migration: You will attach files for all stages (Items, Customers, Suppliers, Invoices, Journals, Vouchers) in the next step without selecting a single DocType here.")}
                 </div>
                 <div id="ri-connection-result"></div>
             </div>
             <div class="ri-actions">
                 <button class="btn btn-primary btn-sm" id="ri-btn-test">${__("Test Connection")}</button>
-                <button class="btn btn-primary btn-sm" id="ri-btn-next-1" disabled>${__("Next")} →</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-1" ${is_connected ? "" : "disabled"}>${__("Next")} →</button>
             </div>
         `);
 
@@ -128,6 +144,26 @@ class RemoteImportPage {
             render_input: true,
         });
         this.source_system_control.set_value(this.source_system || "General / ERPNext");
+
+        this.import_mode_control = frappe.ui.form.make_control({
+            parent: container.find("#ri-import-mode-field"),
+            df: {
+                fieldname: "import_mode",
+                fieldtype: "Select",
+                label: __("Import Mode"),
+                options: "Single DocType\nMulti-Stage Migration",
+                default: this.import_mode || "Single DocType",
+            },
+            render_input: true,
+        });
+        this.import_mode_control.set_value(this.import_mode || "Single DocType");
+        this.import_mode_control.$input.on("change", () => {
+            const mode = this.import_mode_control.get_value();
+            this.import_mode = mode;
+            const multi = mode === "Multi-Stage Migration";
+            container.find("#ri-single-doctype-wrap").toggle(!multi);
+            container.find("#ri-multi-mode-hint").toggle(multi);
+        });
 
         this.doctype_control = frappe.ui.form.make_control({
             parent: container.find("#ri-doctype-field"),
@@ -175,9 +211,14 @@ class RemoteImportPage {
         container.find("#ri-btn-next-1").on("click", () => {
             this.client_site = this.client_control.get_value();
             this.source_system = this.source_system_control.get_value() || "General / ERPNext";
+            this.import_mode = this.import_mode_control.get_value() || "Single DocType";
             this.remote_doctype = this.doctype_control.get_value();
             this.import_type = this.import_type_control.get_value();
-            if (!this.client_site || !this.remote_doctype) { frappe.msgprint(__("Please select a client and DocType")); return; }
+            if (!this.client_site) { frappe.msgprint(__("Please select a client")); return; }
+            if (this.import_mode === "Single DocType" && !this.remote_doctype) {
+                frappe.msgprint(__("Please select a DocType or switch Import Mode to Multi-Stage Migration"));
+                return;
+            }
             this.next_step();
         });
     }
@@ -211,23 +252,28 @@ class RemoteImportPage {
 
     // ─── Step 2: Upload ───
     render_upload_step(container) {
-        const show_child = this.source_system === "Daftra" ||
-            ["Sales Invoice", "Purchase Invoice", "Customer", "Supplier", "Vouchers Entry", "Journal Entry"].includes(this.remote_doctype);
+        if (this.import_mode === "Multi-Stage Migration") {
+            this.render_multi_upload_step(container);
+            return;
+        }
+
+        const child_capable_doctypes = ["Sales Invoice", "Purchase Invoice", "Customer", "Supplier", "Vouchers Entry", "Journal Entry"];
+        const show_child = child_capable_doctypes.includes(this.remote_doctype);
 
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">${__("Upload Data File")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(this.source_system || "General / ERPNext")}</span></div>
+                <div class="ri-panel-title">${__("Upload Main Data File")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(this.source_system || "General / ERPNext")} — ${frappe.utils.escape_html(this.remote_doctype || "")}</span></div>
                 <div id="ri-file-upload-area">
-                    <div class="ri-upload-zone" id="ri-drop-zone" style="cursor:pointer">
-                        <div style="font-size:36px;margin-bottom:8px">📁</div>
-                        <div style="font-weight:600">${__("Click to select an Excel or CSV file")}</div>
+                    <div class="ri-upload-zone ${this.file_url ? "has-file" : ""}" id="ri-drop-zone" style="cursor:pointer">
+                        <div style="font-size:36px;margin-bottom:8px">${this.file_url ? "✅" : "📁"}</div>
+                        <div style="font-weight:600">${this.file_name ? frappe.utils.escape_html(this.file_name) : __("Click to select Main Excel or CSV file (Required)")}</div>
                         <div style="font-size:12px;color:var(--text-muted);margin-top:4px">.xlsx, .xls, .csv</div>
                     </div>
                 </div>
                 <div id="ri-child-upload-section" style="margin-top:16px;${show_child ? "" : "display:none"}">
-                    <div class="ri-panel-title" style="font-size:13px">${__("Child / Items File (Optional — e.g. Daftra Invoice Items or Contacts)")}</div>
-                    <div class="ri-upload-zone" id="ri-child-drop-zone" style="cursor:pointer;padding:16px">
-                        <div style="font-weight:600">${this.child_file_name ? "✅ " + frappe.utils.escape_html(this.child_file_name) : __("Click to attach Child / Items file (Optional)")}</div>
+                    <div class="ri-panel-title" style="font-size:13px">${__("Secondary Child Lines / Contacts File (Optional — for 2-file exports like Daftra)")}</div>
+                    <div class="ri-upload-zone ${this.child_file_url ? "has-file" : ""}" id="ri-child-drop-zone" style="cursor:pointer;padding:16px">
+                        <div style="font-weight:600">${this.child_file_name ? "✅ " + frappe.utils.escape_html(this.child_file_name) : __("Click to attach Secondary Child / Contacts file (Optional)")}</div>
                         <div style="font-size:12px;color:var(--text-muted);margin-top:4px">.xlsx, .xls, .csv</div>
                     </div>
                 </div>
@@ -317,6 +363,143 @@ class RemoteImportPage {
         });
     }
 
+    render_multi_upload_step(container) {
+        const stages_def = [
+            { stage: "Item", doctype: "Item", label: __("1. Items / Products"), has_child: false },
+            { stage: "Customer", doctype: "Customer", label: __("2. Customers"), has_child: true, child_label: __("Customer Contacts (Optional)") },
+            { stage: "Supplier", doctype: "Supplier", label: __("3. Suppliers"), has_child: true, child_label: __("Supplier Contacts (Optional)") },
+            { stage: "Purchase Invoice", doctype: "Purchase Invoice", label: __("4. Purchase Invoices"), has_child: true, child_label: __("Purchase Items (Optional)") },
+            { stage: "Purchase Return", doctype: "Purchase Invoice", label: __("5. Purchase Returns"), has_child: true, child_label: __("Purchase Return Items (Optional)"), is_return: true },
+            { stage: "Sales Invoice", doctype: "Sales Invoice", label: __("6. Sales Invoices"), has_child: true, child_label: __("Sales Items (Optional)") },
+            { stage: "Sales Return", doctype: "Sales Invoice", label: __("7. Sales Returns"), has_child: true, child_label: __("Sales Return Items (Optional)"), is_return: true },
+            { stage: "Journal Entry", doctype: "Journal Entry", label: __("8. Journal Entries"), has_child: false },
+            { stage: "Vouchers Entry", doctype: "Vouchers Entry", label: __("9. Vouchers Entry (Receipt / Payment)"), has_child: false },
+        ];
+
+        const has_any = () => Object.values(this.multi_stages).some(s => s && s.main_file);
+
+        const rows_html = stages_def.map(sd => {
+            const cur = this.multi_stages[sd.stage] || {};
+            const main_btn = cur.main_name
+                ? `<span class="text-success">✅ ${frappe.utils.escape_html(cur.main_name)}</span>`
+                : `<span class="text-muted">${__("Attach Main File")}</span>`;
+            const child_cell = sd.has_child
+                ? `<button type="button" class="btn btn-xs btn-default ri-ms-upload-child" data-stage="${sd.stage}">
+                        ${cur.child_name ? "✅ " + frappe.utils.escape_html(cur.child_name) : "📎 " + sd.child_label}
+                   </button>`
+                : `<span class="text-muted" style="font-size:11px">—</span>`;
+            return `<tr>
+                <td style="padding:8px;font-weight:600">${sd.label}</td>
+                <td style="padding:8px">
+                    <button type="button" class="btn btn-xs btn-default ri-ms-upload-main" data-stage="${sd.stage}" data-dt="${sd.doctype}" data-ret="${sd.is_return ? 1 : 0}">
+                        📁 ${main_btn}
+                    </button>
+                    ${cur.main_file ? `<button type="button" class="btn btn-xs btn-link text-danger ri-ms-clear" data-stage="${sd.stage}">✕</button>` : ""}
+                </td>
+                <td style="padding:8px">${child_cell}</td>
+            </tr>`;
+        }).join("");
+
+        container.html(`
+            <div class="ri-panel">
+                <div class="ri-panel-title">${__("Multi-Stage Migration Files")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(this.source_system || "Daftra")}</span></div>
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+                    ${__("Attach files for one or more stages below. They will be imported in strict dependency order.")}
+                </div>
+                <div style="overflow-x:auto;border:1px solid var(--border-color);border-radius:var(--border-radius)">
+                    <table style="width:100%;font-size:13px;border-collapse:collapse">
+                        <thead><tr style="background:var(--bg-light-gray)">
+                            <th style="padding:8px">${__("Stage")}</th>
+                            <th style="padding:8px">${__("Main File (.xlsx / .csv)")}</th>
+                            <th style="padding:8px">${__("Secondary / Child File (Daftra)")}</th>
+                        </tr></thead>
+                        <tbody>${rows_html}</tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ri-actions">
+                <button class="btn btn-default btn-sm" id="ri-btn-prev-2">← ${__("Back")}</button>
+                <button class="btn btn-primary btn-sm" id="ri-btn-next-2" ${has_any() ? "" : "disabled"}>${__("Next")} →</button>
+            </div>
+        `);
+
+        container.find(".ri-ms-upload-main").on("click", (e) => {
+            const $btn = $(e.currentTarget);
+            const stage = $btn.data("stage");
+            const dt = $btn.data("dt");
+            const is_ret = Boolean($btn.data("ret"));
+            new frappe.ui.FileUploader({
+                restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
+                on_success: (file_doc) => {
+                    this.multi_stages[stage] = Object.assign(this.multi_stages[stage] || {}, {
+                        stage, remote_doctype: dt, is_return: is_ret,
+                        main_file: file_doc.file_url, main_name: file_doc.file_name,
+                    });
+                    this.render_multi_upload_step(container);
+                },
+            });
+        });
+
+        container.find(".ri-ms-upload-child").on("click", (e) => {
+            const stage = $(e.currentTarget).data("stage");
+            new frappe.ui.FileUploader({
+                restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
+                on_success: (file_doc) => {
+                    this.multi_stages[stage] = Object.assign(this.multi_stages[stage] || { stage }, {
+                        child_file: file_doc.file_url, child_name: file_doc.file_name,
+                    });
+                    this.render_multi_upload_step(container);
+                },
+            });
+        });
+
+        container.find(".ri-ms-clear").on("click", (e) => {
+            const stage = $(e.currentTarget).data("stage");
+            delete this.multi_stages[stage];
+            this.render_multi_upload_step(container);
+        });
+
+        container.find("#ri-btn-prev-2").on("click", () => this.prev_step());
+        container.find("#ri-btn-next-2").on("click", async () => {
+            if (!has_any()) { frappe.msgprint(__("Please attach at least one stage file")); return; }
+            const stages_payload = Object.values(this.multi_stages).filter(s => s && s.main_file);
+            const resp = await frappe.call({
+                method: "mubtkir_ai_creator.api.importer.preview_multi_stages",
+                args: {
+                    client_site: this.client_site,
+                    stages: JSON.stringify(stages_payload),
+                    source_system: this.source_system || "Daftra",
+                },
+            });
+            this.multi_stage_list = resp.message || [];
+            this.active_stage_idx = 0;
+            // Load meta for active stage
+            if (this.multi_stage_list.length) {
+                await this._activate_multi_stage(0);
+            }
+            this.next_step();
+        });
+    }
+
+    async _activate_multi_stage(idx) {
+        this.active_stage_idx = idx;
+        const st = this.multi_stage_list[idx];
+        if (!st) return;
+        this.remote_doctype = st.remote_doctype;
+        this.file_url = st.main_file;
+        this.child_file_url = st.child_file || "";
+        this.file_data = st.file_data;
+        this.mapping = st.mapping || {};
+        if (!st.meta) {
+            const meta_resp = await frappe.call({
+                method: "mubtkir_ai_creator.api.importer.get_doctype_meta",
+                args: { client_site: this.client_site, doctype: st.remote_doctype },
+            });
+            st.meta = meta_resp.message;
+        }
+        this.meta = st.meta;
+    }
+
     async load_metadata_and_preview() {
         const meta_resp = await frappe.call({ method: "mubtkir_ai_creator.api.importer.get_doctype_meta", args: { client_site: this.client_site, doctype: this.remote_doctype } });
         this.meta = meta_resp.message;
@@ -369,9 +552,17 @@ class RemoteImportPage {
         }).join("");
 
         container.html(`
+            ${this.import_mode === "Multi-Stage Migration" && this.multi_stage_list.length ? `
+                <div class="ri-panel" style="padding:10px 16px;margin-bottom:12px">
+                    <span style="font-size:12px;color:var(--text-muted);margin-inline-end:8px">${__("Stage")}:</span>
+                    ${this.multi_stage_list.map((s, idx) =>
+                        `<button type="button" class="btn btn-xs ${idx === this.active_stage_idx ? "btn-primary" : "btn-default"} ri-stage-tab" data-idx="${idx}" style="margin:2px">${frappe.utils.escape_html(s.stage)}</button>`
+                    ).join("")}
+                </div>
+            ` : ""}
             <div class="ri-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <div class="ri-panel-title" style="margin:0">${__("Field Mapping")}</div>
+                    <div class="ri-panel-title" style="margin:0">${__("Field Mapping")} — ${frappe.utils.escape_html(this.remote_doctype || "")}</div>
                     <div style="display:flex;gap:8px">
                         <button class="btn btn-xs btn-default" id="ri-btn-load-mapping">${__("Load Mapping")}</button>
                         <button class="btn btn-xs btn-default" id="ri-btn-save-mapping">${__("Save Mapping")}</button>
@@ -389,8 +580,19 @@ class RemoteImportPage {
             </div>
         `);
 
+        container.find(".ri-stage-tab").on("click", async (e) => {
+            const idx = parseInt($(e.currentTarget).data("idx"), 10);
+            if (this.multi_stage_list[this.active_stage_idx]) {
+                this.multi_stage_list[this.active_stage_idx].mapping = this.mapping;
+            }
+            await this._activate_multi_stage(idx);
+            this.render_mapping_step(container);
+        });
         container.find(".ri-mapping-select").on("change", e => {
             this.mapping[$(e.target).data("source")] = $(e.target).val() || null;
+            if (this.import_mode === "Multi-Stage Migration" && this.multi_stage_list[this.active_stage_idx]) {
+                this.multi_stage_list[this.active_stage_idx].mapping = this.mapping;
+            }
             this.check_unmapped(container);
         });
         container.find("#ri-btn-save-mapping").on("click", () => this.save_mapping_dialog());
@@ -489,6 +691,14 @@ class RemoteImportPage {
         }).join("");
 
         container.html(`
+            ${this.import_mode === "Multi-Stage Migration" && this.multi_stage_list.length ? `
+                <div class="ri-panel" style="padding:10px 16px;margin-bottom:12px">
+                    <span style="font-size:12px;color:var(--text-muted);margin-inline-end:8px">${__("Preview Stage")}:</span>
+                    ${this.multi_stage_list.map((s, idx) =>
+                        `<button type="button" class="btn btn-xs ${idx === this.active_stage_idx ? "btn-primary" : "btn-default"} ri-preview-stage-tab" data-idx="${idx}" style="margin:2px">${frappe.utils.escape_html(s.stage)}</button>`
+                    ).join("")}
+                </div>
+            ` : ""}
             <div class="ri-panel">
                 <div class="ri-panel-title">${__("Data Preview")} <span style="font-weight:normal;color:var(--text-muted);font-size:12px">(${__("{0} rows — showing {1}", [this.file_data.total_rows, Math.min(20,this.file_data.total_rows)])})</span></div>
                 <div class="ri-preview-wrapper"><table class="ri-preview-table"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -524,6 +734,11 @@ class RemoteImportPage {
         this.render_import_options(container.find("#ri-import-options"));
         container.find("#ri-btn-prev-4").on("click", () => this.prev_step());
         container.find("#ri-btn-start-import").on("click", () => this.create_and_start_import());
+        container.find(".ri-preview-stage-tab").on("click", async (e) => {
+            const idx = parseInt($(e.currentTarget).data("idx"), 10);
+            await this._activate_multi_stage(idx);
+            this.render_preview_step(container);
+        });
         container.find("#ri-btn-run-ai-match").on("click", () => this.run_ai_entity_matching(container));
 
         // Pre-select default entity type based on DocType
@@ -691,6 +906,28 @@ class RemoteImportPage {
 
     async create_and_start_import() {
         const batch_size = parseInt($("#ri-batch-size").val()) || 200;
+        if (this.import_mode === "Multi-Stage Migration" && this.multi_stage_list.length) {
+            try {
+                const opts = Object.assign({ batch_size }, this.import_options || {});
+                const resp = await frappe.call({
+                    method: "mubtkir_ai_creator.api.importer.start_multi_import",
+                    args: {
+                        client_site: this.client_site,
+                        source_system: this.source_system || "Daftra",
+                        import_type: this.import_type || "Insert",
+                        stages: JSON.stringify(this.multi_stage_list),
+                        options: JSON.stringify(opts),
+                        entity_resolutions: JSON.stringify(this.entity_resolutions || {}),
+                    },
+                });
+                this.multi_imports = (resp.message || {}).imports || [];
+                this.import_doc = this.multi_imports[0] || null;
+                this.next_step();
+            } catch (e) {
+                frappe.msgprint({ title: __("Error"), message: e.message || __("Failed to start multi-stage import"), indicator: "red" });
+            }
+            return;
+        }
         const is_gsheet = this.file_url === "__google_sheet__";
         const doc_data = {
             doctype: "AI Remote Import",
@@ -720,6 +957,42 @@ class RemoteImportPage {
 
     // ─── Step 5: Progress ───
     render_import_step(container) {
+        if (this.import_mode === "Multi-Stage Migration" && this.multi_imports.length) {
+            const list_html = this.multi_imports.map(m =>
+                `<tr>
+                    <td style="padding:8px;font-weight:600">${frappe.utils.escape_html(m.stage)}</td>
+                    <td style="padding:8px"><a href="/app/ai-remote-import/${encodeURIComponent(m.name)}" target="_blank">${frappe.utils.escape_html(m.name)}</a></td>
+                    <td style="padding:8px" class="ri-ms-status" data-name="${frappe.utils.escape_html(m.name)}"><span class="text-muted">${__("Queued")}</span></td>
+                </tr>`
+            ).join("");
+            container.html(`
+                <div class="ri-panel">
+                    <div class="ri-panel-title">${__("Multi-Stage Import Progress")}</div>
+                    <table style="width:100%;font-size:13px;border-collapse:collapse">
+                        <thead><tr style="background:var(--bg-light-gray)"><th style="padding:8px">${__("Stage")}</th><th style="padding:8px">${__("Import Job")}</th><th style="padding:8px">${__("Status")}</th></tr></thead>
+                        <tbody>${list_html}</tbody>
+                    </table>
+                </div>
+                <div class="ri-actions">
+                    <button class="btn btn-default btn-sm" id="ri-btn-new-import">${__("New Import")}</button>
+                </div>
+            `);
+            container.find("#ri-btn-new-import").on("click", () => { this.current_step = 0; this.multi_imports = []; this.render(); });
+            const poll = setInterval(async () => {
+                let all_done = true;
+                for (const m of this.multi_imports) {
+                    const r = await frappe.call({ method: "mubtkir_ai_creator.api.importer.get_import_status", args: { import_name: m.name } });
+                    const st = r.message || {};
+                    const cell = container.find(`.ri-ms-status[data-name="${m.name}"]`);
+                    cell.html(`<strong>${frappe.utils.escape_html(st.status || "Pending")}</strong> (${st.imported_rows || 0}/${st.total_rows || 0})`);
+                    if (!["Success", "Partial Success", "Failed", "Cancelled"].includes(st.status)) {
+                        all_done = false;
+                    }
+                }
+                if (all_done) clearInterval(poll);
+            }, 3000);
+            return;
+        }
         container.html(`
             <div class="ri-panel">
                 <div class="ri-panel-title">${__("Import Progress")} — ${this.import_doc?.name||""}</div>

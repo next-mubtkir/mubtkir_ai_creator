@@ -375,9 +375,17 @@ class RemoteImportPage {
             });
         });
         container.find("#ri-btn-prev-2").on("click", () => this.prev_step());
-        container.find("#ri-btn-next-2").on("click", () => {
+        container.find("#ri-btn-next-2").on("click", async () => {
             if (!this.file_url) { frappe.msgprint(__("Please upload a file first")); return; }
-            this.load_metadata_and_preview().then(() => this.next_step());
+            frappe.dom.freeze(__("Loading metadata and preview..."));
+            try {
+                await this.load_metadata_and_preview();
+                this.next_step();
+            } catch (e) {
+                frappe.msgprint({ title: __("Error"), message: (e && e.message) || __("Failed to load metadata or preview"), indicator: "red" });
+            } finally {
+                frappe.dom.unfreeze();
+            }
         });
     }
 
@@ -481,21 +489,27 @@ class RemoteImportPage {
         container.find("#ri-btn-next-2").on("click", async () => {
             if (!has_any()) { frappe.msgprint(__("Please attach at least one stage file")); return; }
             const stages_payload = Object.values(this.multi_stages).filter(s => s && s.main_file);
-            const resp = await frappe.call({
-                method: "mubtkir_ai_creator.api.importer.preview_multi_stages",
-                args: {
-                    client_site: this.client_site,
-                    stages: JSON.stringify(stages_payload),
-                    source_system: this.source_system || "Daftra",
-                },
-            });
-            this.multi_stage_list = resp.message || [];
-            this.active_stage_idx = 0;
-            // Load meta for active stage
-            if (this.multi_stage_list.length) {
-                await this._activate_multi_stage(0);
+            frappe.dom.freeze(__("Loading metadata and preview..."));
+            try {
+                const resp = await frappe.call({
+                    method: "mubtkir_ai_creator.api.importer.preview_multi_stages",
+                    args: {
+                        client_site: this.client_site,
+                        stages: JSON.stringify(stages_payload),
+                        source_system: this.source_system || "Daftra",
+                    },
+                });
+                this.multi_stage_list = resp.message || [];
+                this.active_stage_idx = 0;
+                if (this.multi_stage_list.length) {
+                    await this._activate_multi_stage(0);
+                }
+                this.next_step();
+            } catch (e) {
+                frappe.msgprint({ title: __("Error"), message: (e && e.message) || __("Failed to load metadata or preview"), indicator: "red" });
+            } finally {
+                frappe.dom.unfreeze();
             }
-            this.next_step();
         });
     }
 

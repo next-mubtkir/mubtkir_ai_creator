@@ -602,3 +602,9 @@ Target Value (Remote),القيمة المستهدفة (موقع العميل)
 Target in ERPNext (Editable),القيمة في ERPNext (قابلة للتعديل)
 Unmapped required fields (map a column or pick a default below): {0},حقول إجبارية غير مربوطة (اربط عموداً أو اختر قيمة افتراضية أدناه): {0}
 Upload Main Data File,رفع ملف البيانات الرئيسي
+Loading metadata and preview...,جارٍ تحميل البيانات والمعاينة...
+Failed to load metadata or preview,فشل تحميل البيانات والمعاينة
+AI Auto-Map Columns,ربط الأعمدة بالذكاء الاصطناعي
+Mapping columns with AI...,جارٍ ربط الأعمدة بالذكاء الاصطناعي...
+AI mapped {0} columns,تم ربط {0} عمود بالذكاء الاصطناعي
+AI column mapping failed,فشل ربط الأعمدة بالذكاء الاصطناعي

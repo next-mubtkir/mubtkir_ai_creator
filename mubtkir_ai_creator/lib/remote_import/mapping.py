@@ -133,6 +133,67 @@ def auto_map(client_site, doctype, file_columns, source_system="General / ERPNex
     return mapping
 
 
+def ai_auto_map(client_site, doctype, file_columns, source_system="General / ERPNext", sample_rows=None):
+    """Use LLM to intelligently map file columns to ERPNext DocType & child table fields."""
+    from mubtkir_ai_creator.lib.llm import chat
+
+    meta = get_doctype_meta(client_site, doctype)
+    valid_targets = {}
+    fields_desc = []
+
+    for f in meta["fields"]:
+        fn = f["fieldname"]
+        valid_targets[fn] = fn
+        fields_desc.append({
+            "fieldname": fn,
+            "label": f.get("label") or fn,
+            "fieldtype": f.get("fieldtype"),
+            "reqd": bool(f.get("reqd")),
+        })
+
+    for table_fn, table_info in meta.get("child_tables", {}).items():
+        for cf in table_info["fields"]:
+            prefixed = f"{table_fn}.{cf['fieldname']}"
+            valid_targets[prefixed] = prefixed
+            fields_desc.append({
+                "fieldname": prefixed,
+                "label": f"{table_info.get('label', table_fn)} -> {cf.get('label') or cf['fieldname']}",
+                "fieldtype": cf.get("fieldtype"),
+                "reqd": bool(cf.get("reqd")),
+            })
+
+    samples = (sample_rows or [])[:2]
+    system = (
+        "أنت خبير ERPNext متخصص في ترحيل البيانات من أنظمة مثل دفترة وقيود وأودو. "
+        "أرجع JSON object فقط بدون أي نص إضافي: {file_column: target_fieldname_or_null}. "
+        "استخدم فقط أسماء الحقول الموجودة في target_fields، ولا تكرر نفس الحقل الهدف لأكثر من عمود."
+    )
+    prompt = {
+        "source_system": source_system,
+        "target_doctype": doctype,
+        "file_columns": file_columns,
+        "sample_rows": samples,
+        "target_fields": fields_desc[:180],
+    }
+    res = chat([{"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}], system=system, heavy=True)
+    text = (res.get("text") or "").strip()
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return auto_map(client_site, doctype, file_columns, source_system=source_system)
+
+    ai_raw = json.loads(m.group(0))
+    cleaned = {}
+    used = set()
+    for col in file_columns:
+        tgt = ai_raw.get(col)
+        if tgt and tgt in valid_targets and tgt not in used:
+            cleaned[col] = tgt
+            used.add(tgt)
+        else:
+            cleaned[col] = None
+    return cleaned
+
+
 def get_unmapped_required(client_site, doctype, current_mapping):
     """Check which required fields are not yet mapped."""
     meta = get_doctype_meta(client_site, doctype)

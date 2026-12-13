@@ -596,7 +596,8 @@ class RemoteImportPage {
             <div class="ri-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
                     <div class="ri-panel-title" style="margin:0">${__("Field Mapping")} — ${frappe.utils.escape_html(this.remote_doctype || "")}</div>
-                    <div style="display:flex;gap:8px">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button class="btn btn-xs btn-primary" id="ri-btn-ai-map-cols">✨ ${__("AI Auto-Map Columns")}</button>
                         <button class="btn btn-xs btn-default" id="ri-btn-load-mapping">${__("Load Mapping")}</button>
                         <button class="btn btn-xs btn-default" id="ri-btn-save-mapping">${__("Save Mapping")}</button>
                     </div>
@@ -628,6 +629,32 @@ class RemoteImportPage {
                 this.multi_stage_list[this.active_stage_idx].mapping = this.mapping;
             }
             this.check_unmapped(container);
+        });
+        container.find("#ri-btn-ai-map-cols").on("click", async () => {
+            frappe.dom.freeze(__("Mapping columns with AI..."));
+            try {
+                const resp = await frappe.call({
+                    method: "mubtkir_ai_creator.api.importer.ai_auto_map",
+                    args: {
+                        client_site: this.client_site,
+                        doctype: this.remote_doctype,
+                        file_columns: JSON.stringify(this.file_data.headers || []),
+                        source_system: this.source_system || "General / ERPNext",
+                        sample_rows: JSON.stringify((this.file_data.rows || []).slice(0, 2)),
+                    },
+                });
+                this.mapping = resp.message || {};
+                if (this.import_mode === "Multi-Stage Migration" && this.multi_stage_list[this.active_stage_idx]) {
+                    this.multi_stage_list[this.active_stage_idx].mapping = this.mapping;
+                }
+                const count = Object.values(this.mapping).filter(Boolean).length;
+                frappe.show_alert({ message: __("AI mapped {0} columns", [count]), indicator: "green" });
+                this.render_mapping_step(container);
+            } catch (e) {
+                frappe.msgprint({ title: __("Error"), message: (e && e.message) || __("AI column mapping failed"), indicator: "red" });
+            } finally {
+                frappe.dom.unfreeze();
+            }
         });
         container.find("#ri-btn-save-mapping").on("click", () => this.save_mapping_dialog());
         container.find("#ri-btn-load-mapping").on("click", () => this.load_mapping_dialog());

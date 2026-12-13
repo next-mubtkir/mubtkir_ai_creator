@@ -101,6 +101,17 @@ def auto_map(client_site, doctype, file_columns, source_system="General / ERPNex
 
 
 @frappe.whitelist()
+def ai_auto_map(client_site, doctype, file_columns, source_system="General / ERPNext", sample_rows=None):
+    _check_permission()
+    from mubtkir_ai_creator.lib.remote_import.mapping import ai_auto_map as _ai_map
+    if isinstance(file_columns, str):
+        file_columns = json.loads(file_columns)
+    if isinstance(sample_rows, str) and sample_rows:
+        sample_rows = json.loads(sample_rows)
+    return _ai_map(client_site, doctype, file_columns, source_system=source_system, sample_rows=sample_rows)
+
+
+@frappe.whitelist()
 def save_mapping(mapping_title, client_site, doctype, mapping_data, is_default=0, notes=""):
     _check_permission()
     from mubtkir_ai_creator.lib.remote_import.mapping import save_mapping as _save

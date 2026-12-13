@@ -524,3 +524,81 @@
 "{0} item(s)","{0} عنصر"
 "{0} rows — showing {1}","{0} صف — عرض {1}"
 "— Skip —","— تخطي —"
+1. Items / Products,1. المنتجات / الأصناف
+2. Customers,2. العملاء
+3. Suppliers,3. الموردون
+4. Purchase Invoices,4. فواتير المشتريات
+5. Purchase Returns,5. مرتجعات المشتريات
+6. Sales Invoices,6. فواتير المبيعات
+7. Sales Returns,7. مرتجعات المبيعات
+8. Journal Entries,8. القيود اليومية
+9. Vouchers Entry (Receipt / Payment),9. سندات القبض والصرف
+AI Confidence,نسبة الثقة (AI)
+AI Entity Matching & Manual Resolution,المطابقة بالذكاء الاصطناعي والمراجعة اليدوية
+AI Import Alias,قاموس المطابقة الذكية
+Accounts,الحسابات
+Action,الإجراء
+All missing required fields have default values,جميع الحقول الإجبارية الناقصة لها قيم افتراضية
+Attach Main File,إرفاق الملف الرئيسي
+Attach files for one or more stages below. They will be imported in strict dependency order.,أرفق ملفات مرحلة واحدة أو أكثر أدناه، وسيتم استيرادها بالترتيب المحاسبي الصحيح.
+Child / Items File (Optional),ملف السطور / الأصناف الفرعي (اختياري)
+Click to attach Secondary Child / Contacts file (Optional),اضغط لإرفاق ملف السطور الفرعية أو جهات الاتصال (اختياري)
+Click to change child file,اضغط لتغيير الملف الفرعي
+Click to select Main Excel or CSV file (Required),اضغط لاختيار ملف Excel أو CSV الرئيسي (إجباري)
+Confidence (%),نسبة الثقة (%)
+Customer Contacts (Optional),جهات اتصال العملاء (اختياري)
+Customers,العملاء
+Daftra,دفترة (Daftra)
+Default Value,القيمة الافتراضية
+Default Values (JSON),القيم الافتراضية (JSON)
+Default Values for Missing Required Fields,القيم الافتراضية للحقول الإجبارية غير المتاحة في الملف
+Enter default value,أدخل القيمة الافتراضية
+Entity Resolutions (JSON),نتائج مطابقة الكيانات (JSON)
+Failed to start multi-stage import,فشل بدء الاستيراد متعدد المراحل
+General / ERPNext,عام / ERPNext
+How the exported files are structured,تنسيق الملفات المصدرة من النظام السابق
+Import Job,مهمة الاستيراد
+Import Mode,وضع الاستيراد
+Items,الأصناف
+Keep Original / Skip,إبقاء الأصل / تخطي
+Loading {0}...,جارٍ تحميل {0}...
+Main File (.xlsx / .csv),الملف الرئيسي (.xlsx / .csv)
+Map,ربط
+"Match items/accounts whose names or codes changed between the source system and ERPNext, then review or edit them below.",طابق الأصناف أو الحسابات التي تغيّرت أسماؤها أو رموزها بين النظام المصدر وERPNext، ثم راجعها أو عدّلها أدناه.
+Match with AI,مطابقة بالذكاء الاصطناعي
+Multi-Stage Import Progress,تقدم الاستيراد متعدد المراحل
+Multi-Stage Migration,استيراد متعدد المراحل
+Multi-Stage Migration Files,ملفات الاستيراد متعدد المراحل
+"Multi-Stage Migration: You will attach files for all stages (Items, Customers, Suppliers, Invoices, Journals, Vouchers) in the next step without selecting a single DocType here.",الاستيراد متعدد المراحل: سترفق ملفات جميع المراحل (الأصناف، العملاء، الموردين، الفواتير، القيود، السندات) في الخطوة التالية دون الحاجة لتحديد مستند واحد هنا.
+No {0} values found in mapped columns.,لم يتم العثور على قيم لـ {0} في الأعمدة المربوطة.
+Odoo,أودو (Odoo)
+Please attach at least one stage file,يرجى إرفاق ملف لمرحلة واحدة على الأقل
+Please select a DocType or switch Import Mode to Multi-Stage Migration,يرجى اختيار نوع المستند أو تحويل وضع الاستيراد إلى متعدد المراحل
+Please select a client,يرجى اختيار موقع العميل
+Preview Stage,معاينة المرحلة
+Purchase Items (Optional),بنود المشتريات (اختياري)
+Purchase Return Items (Optional),بنود مرتجعات المشتريات (اختياري)
+Qoyod,قيود (Qoyod)
+Quick Select,اختيار سريع
+Required Field,الحقل الإجباري
+Running AI matching against remote {0}...,جارٍ تشغيل المطابقة الذكية مع {0} في موقع العميل...
+Sales Items (Optional),بنود المبيعات (اختياري)
+Sales Return Items (Optional),بنود مرتجعات المبيعات (اختياري)
+Save & Apply Mappings,حفظ وتطبيق المطابقات
+Saved & applied {0} mappings,تم حفظ وتطبيق {0} مطابقة
+Secondary / Child File (Daftra),الملف الفرعي / السطور (دفترة)
+Secondary Child Lines / Contacts File (Optional — for 2-file exports like Daftra),ملف السطور الفرعية / جهات الاتصال (اختياري — لأنظمة الملفين مثل دفترة)
+Select,اختر
+"Select Client, Source System & Import Mode",اختر العميل والنظام المصدر ووضع الاستيراد
+Select a default value to apply automatically when a field is not in the file.,اختر قيمة افتراضية تُطبَّق تلقائياً عندما لا يكون الحقل موجوداً في الملف.
+Select {0},اختر {0}
+Single DocType,مستند واحد
+Source System,النظام المصدر
+Source Value,القيمة في الملف
+Stage,المرحلة
+Supplier Contacts (Optional),جهات اتصال الموردين (اختياري)
+Suppliers,الموردون
+Target Value (Remote),القيمة المستهدفة (موقع العميل)
+Target in ERPNext (Editable),القيمة في ERPNext (قابلة للتعديل)
+Unmapped required fields (map a column or pick a default below): {0},حقول إجبارية غير مربوطة (اربط عموداً أو اختر قيمة افتراضية أدناه): {0}
+Upload Main Data File,رفع ملف البيانات الرئيسي

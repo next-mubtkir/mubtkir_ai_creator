@@ -200,6 +200,23 @@ class RemoteImportPage {
             const v = this.doctype_control.get_value();
             if (v && v.length >= 1) _loadDT(v);
         }, 300));
+        this.doctype_control.$input.on("blur", () => {
+            setTimeout(() => {
+                if (this.doctype_control && this.doctype_control.awesomplete) {
+                    this.doctype_control.awesomplete.close();
+                }
+            }, 150);
+        });
+        this.doctype_control.$input.on("awesomplete-selectcomplete", () => {
+            if (this.doctype_control && this.doctype_control.awesomplete) {
+                this.doctype_control.awesomplete.close();
+            }
+        });
+        $(document).off("click.ri_dt_close").on("click.ri_dt_close", (e) => {
+            if (!$(e.target).closest("#ri-doctype-field").length && this.doctype_control && this.doctype_control.awesomplete) {
+                this.doctype_control.awesomplete.close();
+            }
+        });
 
         this.import_type_control = frappe.ui.form.make_control({
             parent: container.find("#ri-import-type-field"),

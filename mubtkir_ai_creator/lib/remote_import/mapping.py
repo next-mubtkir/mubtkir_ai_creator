@@ -194,6 +194,18 @@ def ai_auto_map(client_site, doctype, file_columns, source_system="General / ERP
     return cleaned
 
 
+_AUTO_CALCULATED_FIELDS = {
+    "name", "naming_series", "status",
+    "conversion_rate", "plc_conversion_rate",
+    "total", "base_total", "net_total", "base_net_total",
+    "grand_total", "base_grand_total", "rounded_total", "base_rounded_total",
+    "in_words", "base_in_words", "outstanding_amount",
+    "total_qty", "total_net_weight", "total_taxes_and_charges", "base_total_taxes_and_charges",
+    "debit_to", "credit_to", "against_income_account", "against_expense_account",
+    "price_list_currency", "currency",
+}
+
+
 def get_unmapped_required(client_site, doctype, current_mapping):
     """Check which required fields are not yet mapped."""
     meta = get_doctype_meta(client_site, doctype)
@@ -211,12 +223,16 @@ def get_unmapped_required(client_site, doctype, current_mapping):
 
     unmapped = []
     for f in meta["fields"]:
+        fn = f["fieldname"]
+        if fn in _AUTO_CALCULATED_FIELDS or f.get("read_only"):
+            continue
         is_required = f.get("reqd")
         is_conditional = _is_conditional_relevant(f)
-        if (is_required or is_conditional) and f["fieldname"] not in mapped_fields and f["fieldname"] != "name":
+        if (is_required or is_conditional) and fn not in mapped_fields:
             unmapped.append({
-                "fieldname": f["fieldname"],
-                "label": f.get("label", f["fieldname"]),
+                "fieldname": fn,
+                "label": f.get("label", fn),
+                "translated_label": f.get("translated_label") or "",
                 "fieldtype": f["fieldtype"],
                 "options": f.get("options") or "",
                 "default": f.get("default") or "",

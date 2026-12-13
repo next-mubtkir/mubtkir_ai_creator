@@ -566,11 +566,14 @@ class RemoteImportPage {
         const field_options = [{ value: "", label: __("— Skip —") }];
         for (const f of this.meta.fields) {
             const reqd = f.reqd ? " *" : "";
-            field_options.push({ value: f.fieldname, label: `${f.label || f.fieldname}${reqd} (${f.fieldtype})` });
+            const flabel = f.translated_label || __(f.label || f.fieldname);
+            field_options.push({ value: f.fieldname, label: `${flabel}${reqd} (${__(f.fieldtype)})` });
         }
         for (const [table_fn, table_info] of Object.entries(this.meta.child_tables || {})) {
+            const tlabel = __(table_info.label || table_fn);
             for (const cf of table_info.fields) {
-                field_options.push({ value: `${table_fn}.${cf.fieldname}`, label: `↳ ${table_info.label||table_fn} → ${cf.label||cf.fieldname} (${cf.fieldtype})` });
+                const cflabel = cf.translated_label || __(cf.label || cf.fieldname);
+                field_options.push({ value: `${table_fn}.${cf.fieldname}`, label: `↳ ${tlabel} → ${cflabel} (${__(cf.fieldtype)})` });
             }
         }
 
@@ -661,7 +664,14 @@ class RemoteImportPage {
         container.find("#ri-btn-prev-3").on("click", () => this.prev_step());
         container.find("#ri-btn-next-3").on("click", () => {
             if (this._has_unmapped_required) {
-                frappe.msgprint({ title: __("Cannot proceed"), message: __("Please map all required fields before continuing"), indicator: "red" });
+                const missing_txt = (this._missing_required_labels || []).join("، ");
+                const warnEl = container.find("#ri-unmapped-warning")[0];
+                if (warnEl) warnEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                frappe.msgprint({
+                    title: __("Cannot proceed"),
+                    message: `${__("Please map or set default values for the following required fields")}:<br><strong style="color:var(--red-600)">${frappe.utils.escape_html(missing_txt)}</strong>`,
+                    indicator: "red",
+                });
                 return;
             }
             this.next_step();
@@ -683,17 +693,29 @@ class RemoteImportPage {
                 const refresh_next_state = () => {
                     const still_missing = hard_required.filter(f => !this.default_values[f.fieldname]);
                     this._has_unmapped_required = still_missing.length > 0;
-                    container.find("#ri-btn-next-3").prop("disabled", this._has_unmapped_required);
+                    this._missing_required_labels = still_missing.map(f => f.translated_label || __(f.label || f.fieldname));
+                    // Keep Next button clickable so clicking it alerts and highlights what is missing
+                    container.find("#ri-btn-next-3").prop("disabled", false);
+
+                    // Highlight missing required rows in red
+                    dv_wrap.find("tbody tr[data-fn]").each((_, tr) => {
+                        const $tr = $(tr);
+                        const fn = $tr.data("fn");
+                        const is_miss = !this.default_values[fn];
+                        $tr.css("background", is_miss ? "rgba(220, 38, 38, 0.05)" : "");
+                        $tr.find(".ri-dv-label").css("color", is_miss ? "var(--red-600)" : "");
+                        $tr.find(".ri-dv-input").css("border-color", is_miss ? "var(--red-500)" : "");
+                    });
 
                     let html = "";
                     if (still_missing.length) {
-                        const fields = still_missing.map(f => f.label || f.fieldname).join(", ");
-                        html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px">⚠ ${__("Unmapped required fields (map a column or pick a default below): {0}", [fields])}</div>`;
+                        const fields = this._missing_required_labels.join("، ");
+                        html += `<div class="text-danger" style="font-size:13px;margin-bottom:6px;font-weight:600">⚠ ${__("Unmapped required fields (map a column or pick a default below): {0}", [fields])}</div>`;
                     } else if (hard_required.length) {
                         html += `<div class="text-success" style="font-size:13px;margin-bottom:6px">✓ ${__("All missing required fields have default values")}</div>`;
                     }
                     if (conditional.length) {
-                        const cfields = conditional.map(f => f.label || f.fieldname).join(", ");
+                        const cfields = conditional.map(f => f.translated_label || __(f.label || f.fieldname)).join("، ");
                         html += `<div class="text-warning" style="font-size:13px">⚠ ${__("Conditionally required fields (may cause errors): {0}", [cfields])}</div>`;
                     }
                     if (!hard_required.length && !conditional.length) {
@@ -720,8 +742,10 @@ class RemoteImportPage {
                                 <option value="">— ${__("Loading {0}...", [f.options])} —</option>
                            </select>`
                         : `<input type="text" class="form-control input-xs ri-dv-input" data-fn="${frappe.utils.escape_html(f.fieldname)}" value="${frappe.utils.escape_html(cur_val)}" placeholder="${__("Enter default value")}">`;
-                    return `<tr>
-                        <td style="padding:8px;font-weight:600">${frappe.utils.escape_html(f.label || f.fieldname)} <span class="text-muted" style="font-size:11px">(${frappe.utils.escape_html(f.options || f.fieldtype)})</span></td>
+                    const flabel = f.translated_label || __(f.label || f.fieldname);
+                    const fopt = __(f.options || f.fieldtype);
+                    return `<tr data-fn="${frappe.utils.escape_html(f.fieldname)}">
+                        <td class="ri-dv-label" style="padding:8px;font-weight:600">${frappe.utils.escape_html(flabel)} <span class="text-muted" style="font-size:11px">(${frappe.utils.escape_html(fopt)})</span></td>
                         <td style="padding:8px">${input_html}</td>
                     </tr>`;
                 }).join("");

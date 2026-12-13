@@ -211,9 +211,10 @@ def validate_data(file_url, mapping, client_site, doctype, child_file_url=None, 
     warnings = []
 
     # Check for required/conditional fields that are NOT mapped and have NO default value
+    from mubtkir_ai_creator.lib.remote_import.mapping import _AUTO_CALCULATED_FIELDS
     mapped_targets = set(v for v in mapping.values() if v)
     for fn, fi in field_lookup.items():
-        if fn == "name":
+        if fn in _AUTO_CALCULATED_FIELDS or fi.get("read_only"):
             continue
         is_required = fi.get("reqd")
         cond = (fi.get("mandatory_depends_on") or "").strip()

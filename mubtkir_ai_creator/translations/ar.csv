@@ -608,3 +608,8 @@ AI Auto-Map Columns,ربط الأعمدة بالذكاء الاصطناعي
 Mapping columns with AI...,جارٍ ربط الأعمدة بالذكاء الاصطناعي...
 AI mapped {0} columns,تم ربط {0} عمود بالذكاء الاصطناعي
 AI column mapping failed,فشل ربط الأعمدة بالذكاء الاصطناعي
+Please map or set default values for the following required fields,يرجى ربط الحقول الإجبارية التالية أو اختيار قيم افتراضية لها
+Sales Invoice,فاتورة مبيعات
+Purchase Invoice,فاتورة مشتريات
+Journal Entry,قيد يومي
+Vouchers Entry,سند قبض / صرف

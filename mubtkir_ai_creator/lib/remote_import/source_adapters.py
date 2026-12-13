@@ -93,6 +93,7 @@ SOURCE_PRESETS = {
             "العملة": "currency",
             "notes": "remarks",
             "ملاحظات": "remarks",
+            "item": "items.item_name",
             "item_code": "items.item_code",
             "product_code": "items.item_code",
             "productcode": "items.item_code",
@@ -125,10 +126,12 @@ SOURCE_PRESETS = {
             "المورد": "supplier",
             "اسم المورد": "supplier",
             "currency_code": "currency",
+            "item": "items.item_name",
             "item_code": "items.item_code",
             "product_code": "items.item_code",
             "item_name": "items.item_name",
             "product_name": "items.item_name",
+            "description": "items.description",
             "quantity": "items.qty",
             "qty": "items.qty",
             "unit_price": "items.rate",
@@ -317,9 +320,25 @@ SOURCE_PRESETS = {
     },
 }
 
-# Candidate join keys when merging a 2-file export (e.g., Daftra main + child CSV)
-_PARENT_ID_KEYS = ("id", "invoice_id", "client_id", "supplier_id", "purchase_order_id", "no", "number")
-_CHILD_FK_KEYS = ("invoice_id", "client_id", "supplier_id", "purchase_order_id", "parent_id", "id")
+# Candidate join key pairs (parent_col, child_col) when merging a 2-file export (e.g. Daftra)
+_JOIN_KEY_PAIRS = (
+    ("invoiceno", "no"),
+    ("purchaseorderno", "no"),
+    ("no", "no"),
+    ("number", "no"),
+    ("clientnumber", "clientnumber"),
+    ("suppliernumber", "suppliernumber"),
+    ("invoice_id", "invoice_id"),
+    ("id", "invoice_id"),
+    ("client_id", "client_id"),
+    ("id", "client_id"),
+    ("supplier_id", "supplier_id"),
+    ("id", "supplier_id"),
+    ("purchase_order_id", "purchase_order_id"),
+    ("id", "purchase_order_id"),
+    ("id", "parent_id"),
+    ("id", "id"),
+)
 
 
 def clean_cell(value) -> str:
@@ -406,11 +425,24 @@ def merge_parent_child_files(main_data: dict, child_data: dict) -> dict:
     if not child_rows:
         return main_data
 
-    main_lower = {h.lower().strip(): idx for idx, h in enumerate(main_headers)}
-    child_lower = {h.lower().strip(): idx for idx, h in enumerate(child_headers)}
+    main_lower = {clean_cell(h).lower(): idx for idx, h in enumerate(main_headers)}
+    child_lower = {clean_cell(h).lower(): idx for idx, h in enumerate(child_headers)}
 
-    parent_idx = next((main_lower[k] for k in _PARENT_ID_KEYS if k in main_lower), None)
-    child_fk_idx = next((child_lower[k] for k in _CHILD_FK_KEYS if k in child_lower), None)
+    parent_idx = None
+    child_fk_idx = None
+    for pk, ck in _JOIN_KEY_PAIRS:
+        if pk in main_lower and ck in child_lower:
+            parent_idx = main_lower[pk]
+            child_fk_idx = child_lower[ck]
+            break
+
+    # Fallback: match any identical column name between parent and child
+    if parent_idx is None:
+        for h_low, idx in main_lower.items():
+            if h_low in child_lower:
+                parent_idx = idx
+                child_fk_idx = child_lower[h_low]
+                break
 
     if parent_idx is None or child_fk_idx is None:
         # Fallback: cannot auto-join without matching key columns; return main data untouched

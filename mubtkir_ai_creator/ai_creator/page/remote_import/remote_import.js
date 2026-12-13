@@ -275,8 +275,18 @@ class RemoteImportPage {
             return;
         }
 
-        const child_capable_doctypes = ["Sales Invoice", "Purchase Invoice", "Customer", "Supplier", "Vouchers Entry", "Journal Entry"];
-        const show_child = child_capable_doctypes.includes(this.remote_doctype);
+        const child_capable_doctypes = ["Sales Invoice", "Purchase Invoice", "Customer", "Supplier"];
+        const show_child = this.source_system === "Daftra" && child_capable_doctypes.includes(this.remote_doctype);
+        const show_gsheet = ["General / ERPNext", "Odoo"].includes(this.source_system || "General / ERPNext");
+        if (!show_child) {
+            this.child_file_url = null;
+            this.child_file_name = null;
+        }
+        if (!show_gsheet && this.file_url === "__google_sheet__") {
+            this.file_url = null;
+            this.file_name = null;
+            this.google_sheet_url = null;
+        }
 
         container.html(`
             <div class="ri-panel">
@@ -296,13 +306,15 @@ class RemoteImportPage {
                     </div>
                 </div>
                 <div id="ri-file-info" style="margin-top:12px"></div>
-                <div style="margin:20px 0 8px;text-align:center;color:var(--text-muted);font-size:13px">— ${__("or")} —</div>
-                <div class="ri-panel-title" style="font-size:13px">${__("Google Sheet URL")}</div>
-                <div style="display:flex;gap:8px;align-items:center">
-                    <input type="text" id="ri-gsheet-url" class="form-control input-sm" placeholder="https://docs.google.com/spreadsheets/d/..." style="flex:1">
-                    <button class="btn btn-xs btn-default" id="ri-btn-load-gsheet">${__("Load")}</button>
+                <div id="ri-gsheet-section" style="${show_gsheet ? "" : "display:none"}">
+                    <div style="margin:20px 0 8px;text-align:center;color:var(--text-muted);font-size:13px">— ${__("or")} —</div>
+                    <div class="ri-panel-title" style="font-size:13px">${__("Google Sheet URL")}</div>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <input type="text" id="ri-gsheet-url" class="form-control input-sm" placeholder="https://docs.google.com/spreadsheets/d/..." style="flex:1">
+                        <button class="btn btn-xs btn-default" id="ri-btn-load-gsheet">${__("Load")}</button>
+                    </div>
+                    <div id="ri-gsheet-info" style="margin-top:8px"></div>
                 </div>
-                <div id="ri-gsheet-info" style="margin-top:8px"></div>
                 <div style="margin-top:16px;text-align:center">
                     <button class="btn btn-xs btn-default" id="ri-btn-download-template">⬇ ${__("Download Import Template")}</button>
                 </div>
@@ -315,6 +327,7 @@ class RemoteImportPage {
 
         container.find("#ri-child-drop-zone").on("click", () => {
             new frappe.ui.FileUploader({
+                make_attachments_public: true,
                 restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
                 on_success: (file_doc) => {
                     this.child_file_url = file_doc.file_url;
@@ -329,6 +342,7 @@ class RemoteImportPage {
 
         container.find("#ri-drop-zone").on("click", () => {
             new frappe.ui.FileUploader({
+                make_attachments_public: true,
                 restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
                 on_success: (file_doc) => {
                     this.file_url = file_doc.file_url;
@@ -402,6 +416,7 @@ class RemoteImportPage {
             { stage: "Vouchers Entry", doctype: "Vouchers Entry", label: __("9. Vouchers Entry (Receipt / Payment)"), has_child: false },
         ];
 
+        const is_daftra = this.source_system === "Daftra";
         const has_any = () => Object.values(this.multi_stages).some(s => s && s.main_file);
 
         const rows_html = stages_def.map(sd => {
@@ -409,11 +424,13 @@ class RemoteImportPage {
             const main_btn = cur.main_name
                 ? `<span class="text-success">✅ ${frappe.utils.escape_html(cur.main_name)}</span>`
                 : `<span class="text-muted">${__("Attach Main File")}</span>`;
-            const child_cell = sd.has_child
-                ? `<button type="button" class="btn btn-xs btn-default ri-ms-upload-child" data-stage="${sd.stage}">
-                        ${cur.child_name ? "✅ " + frappe.utils.escape_html(cur.child_name) : "📎 " + sd.child_label}
-                   </button>`
-                : `<span class="text-muted" style="font-size:11px">—</span>`;
+            const child_cell = is_daftra
+                ? (sd.has_child
+                    ? `<button type="button" class="btn btn-xs btn-default ri-ms-upload-child" data-stage="${sd.stage}">
+                            ${cur.child_name ? "✅ " + frappe.utils.escape_html(cur.child_name) : "📎 " + sd.child_label}
+                       </button>`
+                    : `<span class="text-muted" style="font-size:11px">—</span>`)
+                : "";
             return `<tr>
                 <td style="padding:8px;font-weight:600">${sd.label}</td>
                 <td style="padding:8px">
@@ -422,13 +439,13 @@ class RemoteImportPage {
                     </button>
                     ${cur.main_file ? `<button type="button" class="btn btn-xs btn-link text-danger ri-ms-clear" data-stage="${sd.stage}">✕</button>` : ""}
                 </td>
-                <td style="padding:8px">${child_cell}</td>
+                ${is_daftra ? `<td style="padding:8px">${child_cell}</td>` : ""}
             </tr>`;
         }).join("");
 
         container.html(`
             <div class="ri-panel">
-                <div class="ri-panel-title">${__("Multi-Stage Migration Files")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(this.source_system || "Daftra")}</span></div>
+                <div class="ri-panel-title">${__("Multi-Stage Migration Files")} <span class="badge" style="margin-inline-start:8px">${frappe.utils.escape_html(__(this.source_system || "Daftra"))}</span></div>
                 <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
                     ${__("Attach files for one or more stages below. They will be imported in strict dependency order.")}
                 </div>
@@ -437,7 +454,7 @@ class RemoteImportPage {
                         <thead><tr style="background:var(--bg-light-gray)">
                             <th style="padding:8px">${__("Stage")}</th>
                             <th style="padding:8px">${__("Main File (.xlsx / .csv)")}</th>
-                            <th style="padding:8px">${__("Secondary / Child File (Daftra)")}</th>
+                            ${is_daftra ? `<th style="padding:8px">${__("Secondary / Child File (Daftra)")}</th>` : ""}
                         </tr></thead>
                         <tbody>${rows_html}</tbody>
                     </table>
@@ -455,6 +472,7 @@ class RemoteImportPage {
             const dt = $btn.data("dt");
             const is_ret = Boolean($btn.data("ret"));
             new frappe.ui.FileUploader({
+                make_attachments_public: true,
                 restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
                 on_success: (file_doc) => {
                     this.multi_stages[stage] = Object.assign(this.multi_stages[stage] || {}, {
@@ -469,6 +487,7 @@ class RemoteImportPage {
         container.find(".ri-ms-upload-child").on("click", (e) => {
             const stage = $(e.currentTarget).data("stage");
             new frappe.ui.FileUploader({
+                make_attachments_public: true,
                 restrictions: { allowed_file_types: [".xlsx", ".xls", ".csv"] },
                 on_success: (file_doc) => {
                     this.multi_stages[stage] = Object.assign(this.multi_stages[stage] || { stage }, {
@@ -563,29 +582,57 @@ class RemoteImportPage {
             return;
         }
 
-        const field_options = [{ value: "", label: __("— Skip —") }];
+        const parent_opts = [{ value: "", label: __("— Skip —") }];
         for (const f of this.meta.fields) {
             const reqd = f.reqd ? " *" : "";
             const flabel = f.translated_label || __(f.label || f.fieldname);
-            field_options.push({ value: f.fieldname, label: `${flabel}${reqd} (${__(f.fieldtype)})` });
+            parent_opts.push({ value: f.fieldname, label: `${flabel}${reqd} (${__(f.fieldtype)})` });
         }
+
+        const child_groups = [];
         for (const [table_fn, table_info] of Object.entries(this.meta.child_tables || {})) {
             const tlabel = __(table_info.label || table_fn);
+            const gopts = [];
             for (const cf of table_info.fields) {
                 const cflabel = cf.translated_label || __(cf.label || cf.fieldname);
-                field_options.push({ value: `${table_fn}.${cf.fieldname}`, label: `↳ ${tlabel} → ${cflabel} (${__(cf.fieldtype)})` });
+                gopts.push({ value: `${table_fn}.${cf.fieldname}`, label: `↳ ${tlabel} → ${cflabel} (${__(cf.fieldtype)})` });
+            }
+            if (gopts.length) {
+                child_groups.push({ label: `${tlabel} (${table_fn})`, options: gopts });
             }
         }
 
-        const mapping_rows = this.file_data.headers.map(h => {
+        const build_select_html = (mapped) => {
+            const skip_opt = `<option value="" ${!mapped ? "selected" : ""}>${frappe.utils.escape_html(__("— Skip —"))}</option>`;
+            let html = skip_opt;
+            for (const grp of child_groups) {
+                const ghtml = grp.options.map(o => `<option value="${o.value}" ${o.value===mapped?"selected":""}>${frappe.utils.escape_html(o.label)}</option>`).join("");
+                html += `<optgroup label="${frappe.utils.escape_html(grp.label)}">${ghtml}</optgroup>`;
+            }
+            const phtml = parent_opts.slice(1).map(o => `<option value="${o.value}" ${o.value===mapped?"selected":""}>${frappe.utils.escape_html(o.label)}</option>`).join("");
+            html += `<optgroup label="${frappe.utils.escape_html(__("Main Document Fields"))}">${phtml}</optgroup>`;
+            return html;
+        };
+
+        const main_col_count = this.file_data.main_col_count || this.file_data.headers.length;
+        const main_headers = this.file_data.headers.slice(0, main_col_count);
+        const child_headers = this.file_data.headers.slice(main_col_count);
+
+        const render_row = (h) => {
             const mapped = this.mapping[h] || "";
-            const opts = field_options.map(o => `<option value="${o.value}" ${o.value===mapped?"selected":""}>${o.label}</option>`).join("");
             return `<tr>
                 <td style="font-weight:600">${frappe.utils.escape_html(h)}</td>
                 <td class="ri-mapping-arrow">→</td>
-                <td><select class="ri-mapping-select" data-source="${frappe.utils.escape_html(h)}">${opts}</select></td>
+                <td><select class="ri-mapping-select" data-source="${frappe.utils.escape_html(h)}">${build_select_html(mapped)}</select></td>
             </tr>`;
-        }).join("");
+        };
+
+        const main_rows_html = main_headers.map(render_row).join("");
+        const child_rows_html = child_headers.length
+            ? `<tr><td colspan="3" style="background:var(--bg-light-gray);font-weight:700;padding:10px 8px;color:var(--primary)">↳ ${__("Secondary / Child File Columns")}</td></tr>` +
+              child_headers.map(render_row).join("")
+            : "";
+        const mapping_rows = main_rows_html + child_rows_html;
 
         container.html(`
             ${this.import_mode === "Multi-Stage Migration" && this.multi_stage_list.length ? `

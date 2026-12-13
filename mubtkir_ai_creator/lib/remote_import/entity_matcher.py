@@ -16,7 +16,7 @@ _ENTITY_CONFIG = {
         "fields": ["name", "item_code", "item_name"],
         "label_field": "item_name",
         "key_field": "item_code",
-        "mapping_targets": ("item_code", "items.item_code", "items.item_name"),
+        "mapping_targets": ("item_code", "items.item_code", "items.item_name", "items.description"),
     },
     "Account": {
         "fields": ["name", "account_name", "account_number"],

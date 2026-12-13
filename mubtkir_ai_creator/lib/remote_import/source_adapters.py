@@ -378,9 +378,17 @@ def get_source_preset_mapping(source_system: str, doctype: str, file_columns: li
     lowered_presets = {k.lower().strip(): v for k, v in dt_presets.items()}
     result = {}
     for col in file_columns:
-        key = clean_cell(col).lower()
-        if key in lowered_presets:
-            result[col] = lowered_presets[key]
+        raw_key = clean_cell(col).lower()
+        is_child_col = raw_key.startswith("child.")
+        key = raw_key[6:] if is_child_col else raw_key
+        if raw_key in lowered_presets:
+            result[col] = lowered_presets[raw_key]
+        elif key in lowered_presets:
+            target = lowered_presets[key]
+            # If this came from the secondary child file, prefer child-table target when available
+            if is_child_col and "." not in target and f"items.{target}" in lowered_presets.values():
+                target = f"items.{target}"
+            result[col] = target
     return result
 
 
@@ -438,6 +446,7 @@ def merge_parent_child_files(main_data: dict, child_data: dict) -> dict:
 
     return {
         "headers": merged_headers,
+        "main_col_count": len(main_headers),
         "rows": merged_rows,
         "total_rows": len(merged_rows),
         "file_name": f"{main_data.get('file_name', 'main')} + {child_data.get('file_name', 'child')}",

@@ -141,39 +141,39 @@ def ai_auto_map(client_site, doctype, file_columns, source_system="General / ERP
     valid_targets = {}
     fields_desc = []
 
-    for f in meta["fields"]:
-        fn = f["fieldname"]
-        valid_targets[fn] = fn
-        fields_desc.append({
-            "fieldname": fn,
-            "label": f.get("label") or fn,
-            "fieldtype": f.get("fieldtype"),
-            "reqd": bool(f.get("reqd")),
-        })
-
+    # Put child table fields FIRST so they are never truncated on large DocTypes (like Sales Invoice)
     for table_fn, table_info in meta.get("child_tables", {}).items():
         for cf in table_info["fields"]:
             prefixed = f"{table_fn}.{cf['fieldname']}"
             valid_targets[prefixed] = prefixed
             fields_desc.append({
-                "fieldname": prefixed,
-                "label": f"{table_info.get('label', table_fn)} -> {cf.get('label') or cf['fieldname']}",
-                "fieldtype": cf.get("fieldtype"),
-                "reqd": bool(cf.get("reqd")),
+                "f": prefixed,
+                "l": f"{table_info.get('label', table_fn)} -> {cf.get('label') or cf['fieldname']}",
+                "r": 1 if cf.get("reqd") else 0,
             })
+
+    for f in meta["fields"]:
+        fn = f["fieldname"]
+        valid_targets[fn] = fn
+        fields_desc.append({
+            "f": fn,
+            "l": f.get("label") or fn,
+            "r": 1 if f.get("reqd") else 0,
+        })
 
     samples = (sample_rows or [])[:2]
     system = (
         "أنت خبير ERPNext متخصص في ترحيل البيانات من أنظمة مثل دفترة وقيود وأودو. "
         "أرجع JSON object فقط بدون أي نص إضافي: {file_column: target_fieldname_or_null}. "
-        "استخدم فقط أسماء الحقول الموجودة في target_fields، ولا تكرر نفس الحقل الهدف لأكثر من عمود."
+        "استخدم فقط قيم 'f' الموجودة في target_fields، ولا تكرر نفس الحقل الهدف لأكثر من عمود. "
+        "مهم: الأعمدة التي تخص بنود الفاتورة/السطور (أو تبدأ بـ child.) اربطها بحقول الجدول الفرعي مثل items.item_code و items.item_name و items.qty و items.rate."
     )
     prompt = {
         "source_system": source_system,
         "target_doctype": doctype,
         "file_columns": file_columns,
         "sample_rows": samples,
-        "target_fields": fields_desc[:180],
+        "target_fields": fields_desc[:350],
     }
     res = chat([{"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}], system=system, heavy=True)
     text = (res.get("text") or "").strip()

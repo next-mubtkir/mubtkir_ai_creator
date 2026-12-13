@@ -201,7 +201,7 @@ def _fetch_child_fields(client, child_dt):
             "DocField",
             filters={"parent": child_dt, "fieldtype": ["not in", list(_SKIPPED_FIELDTYPES)]},
             fields=["fieldname", "fieldtype", "label", "reqd", "options", "is_custom_field", "mandatory_depends_on"],
-            limit=0,
+            limit=500,
         )
         doc_fields = resp.get("data", []) if isinstance(resp, dict) else resp
         for cf in doc_fields:

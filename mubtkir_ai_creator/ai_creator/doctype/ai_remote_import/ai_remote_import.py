@@ -24,6 +24,22 @@ class AIRemoteImport(Document):
     def before_insert(self):
         self.started_by = frappe.session.user
 
+    def on_update(self):
+        # Ensure uploaded Excel/CSV files attached to this import are public by default
+        private_files = frappe.get_all(
+            "File",
+            filters={
+                "attached_to_doctype": self.doctype,
+                "attached_to_name": self.name,
+                "is_private": 1,
+            },
+            pluck="name",
+        )
+        for fname in private_files:
+            fdoc = frappe.get_doc("File", fname)
+            fdoc.is_private = 0
+            fdoc.save(ignore_permissions=True)
+
     def start_import(self):
         """Mark import as running."""
         self.db_set("status", "Running")

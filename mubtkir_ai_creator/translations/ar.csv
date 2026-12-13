@@ -613,3 +613,7 @@ Sales Invoice,فاتورة مبيعات
 Purchase Invoice,فاتورة مشتريات
 Journal Entry,قيد يومي
 Vouchers Entry,سند قبض / صرف
+Item Code,رمز الصنف (المنتج)
+Item Name,اسم الصنف (المنتج)
+Main Document Fields,حقول المستند الرئيسي
+Secondary / Child File Columns,أعمدة الملف الفرعي / البنود

@@ -152,6 +152,7 @@ def preview_data(file_url, limit=20, child_file_url=None):
         result = merge_parent_child_files(result, child_result)
     return {
         "headers": result["headers"],
+        "main_col_count": result.get("main_col_count"),
         "rows": result["rows"][:limit],
         "total_rows": result["total_rows"],
         "file_name": result["file_name"],
